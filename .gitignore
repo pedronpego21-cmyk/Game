@@ -1,6 +1,7 @@
 node_modules/
 server/dist/
 client/dist/
+*.tsbuildinfo
 .DS_Store
 Thumbs.db
 *.log
