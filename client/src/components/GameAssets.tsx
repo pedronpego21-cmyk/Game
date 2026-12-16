@@ -1,0 +1,149 @@
+import React from 'react';
+import { CardType, ItemId } from '@shared/types';
+import { CARDS_CLIENT, ITEMS_CLIENT } from '../data/catalog';
+
+export const ITEM_ICON_PATH: Record<ItemId, string> = {
+  cracha_mestre: '/items/cracha_mestre.png',
+  chave_arquivo: '/items/chave_arquivo.png',
+  pendrive: '/items/pendrive.png',
+  po_cafe: '/items/po_cafe.png',
+  atestado: '/items/atestado.png',
+  grampeador_turbinado: '/items/grampeador_turbinado.png',
+  disjuntor: '/items/disjuntor.png',
+  cracha_clonado: '/items/cracha_clonado.png',
+};
+
+export const CARD_ART_PATH: Record<CardType | 'verso', string> = {
+  em_branco: '/cards/em_branco.png',
+  verificar_item: '/cards/verificar_item.png',
+  questionar: '/cards/questionar.png',
+  camera_seguranca: '/cards/camera_seguranca.png',
+  silencio_estagiario: '/cards/silencio_estagiario.png',
+  verso: '/cards/verso.png',
+};
+
+export const ItemIcon: React.FC<{ itemId: ItemId; size?: number }> = ({ itemId, size = 36 }) => {
+  const def = ITEMS_CLIENT[itemId];
+  return (
+    <img
+      src={ITEM_ICON_PATH[itemId]}
+      alt={def.name}
+      title={def.name}
+      width={size}
+      height={size}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: Math.max(6, Math.round(size * 0.18)),
+        objectFit: 'cover',
+        flexShrink: 0,
+        border: '1px solid rgba(230, 213, 184, 0.35)',
+        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.5)',
+      }}
+    />
+  );
+};
+
+export const CardArtwork: React.FC<{
+  type: CardType | 'verso';
+  width?: number;
+}> = ({ type, width = 92 }) => {
+  const height = Math.round((width * 418) / 246);
+  const title = type === 'verso' ? null : CARDS_CLIENT[type].name;
+
+  return (
+    <div
+      style={{
+        position: 'relative',
+        width,
+        height,
+        flexShrink: 0,
+        borderRadius: 8,
+        overflow: 'hidden',
+        boxShadow: '0 4px 14px rgba(0, 0, 0, 0.65)',
+      }}
+    >
+      <img
+        src={CARD_ART_PATH[type]}
+        alt={title ?? 'Verso da Carta'}
+        style={{ width: '100%', height: '100%', display: 'block', objectFit: 'cover' }}
+      />
+      {title && (
+        <div
+          style={{
+            position: 'absolute',
+            left: '14%',
+            right: '14%',
+            bottom: '10%',
+            height: '11%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            textAlign: 'center',
+            color: '#221810',
+            fontFamily: "'Special Elite', 'Courier Prime', monospace",
+            fontWeight: 700,
+            fontSize: Math.max(8, Math.round(width * 0.095)),
+            lineHeight: 1.05,
+            pointerEvents: 'none',
+          }}
+        >
+          {title}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export const MeetingTableScene: React.FC<{ title: string; maxHeight?: string }> = ({
+  title,
+  maxHeight = '56vh',
+}) => {
+  return (
+    <div
+      style={{
+        position: 'relative',
+        width: '100%',
+        maxWidth: 460,
+        margin: '0 auto',
+        borderRadius: 12,
+        overflow: 'hidden',
+        border: '2px solid #7f1d1d',
+        boxShadow: '0 0 28px rgba(220, 38, 38, 0.25)',
+      }}
+    >
+      <img
+        src="/scenes/meeting-table.png"
+        alt={title}
+        style={{
+          width: '100%',
+          maxHeight,
+          objectFit: 'contain',
+          display: 'block',
+          background: '#0b090a',
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          top: '5.5%',
+          left: '21%',
+          right: '21%',
+          height: '8.5%',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          color: '#2b1b12',
+          fontFamily: "'Special Elite', 'Bebas Neue', monospace",
+          fontWeight: 700,
+          fontSize: 'clamp(13px, 1.8vw, 20px)',
+          letterSpacing: 1.5,
+          textAlign: 'center',
+          pointerEvents: 'none',
+        }}
+      >
+        {title}
+      </div>
+    </div>
+  );
+};

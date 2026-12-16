@@ -1,0 +1,242 @@
+import { describe, it, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { GameRoom } from '../gameEngine.js';
+
+const activeRooms: GameRoom[] = [];
+
+function createTestRoom(): GameRoom {
+  const room = new GameRoom('TEST', 'http://localhost:5173', () => {});
+  activeRooms.push(room);
+  return room;
+}
+
+function addPlayers(room: GameRoom, count: number): { id: string; token: string }[] {
+  const res: { id: string; token: string }[] = [];
+  for (let i = 0; i < count; i++) {
+    const joined = room.joinPlayer(`Jogador ${i + 1}`, 'avatar_1');
+    assert.equal(joined.ok, true);
+    if (joined.ok) {
+      res.push({ id: joined.playerId, token: joined.playerToken });
+    }
+  }
+  return res;
+}
+
+afterEach(() => {
+  while (activeRooms.length > 0) {
+    activeRooms.pop()?.destroy();
+  }
+});
+
+describe('GameRoom - Reunião da Firma', () => {
+  it('rejeita iniciar partida com menos de 6 jogadores e distribui papéis corretamente com 6 e 10 jogadores', () => {
+    const room6 = createTestRoom();
+    const p5 = addPlayers(room6, 5);
+    const failStart = room6.startGame(p5[0].id);
+    assert.equal(failStart.ok, false);
+
+    const extra = room6.joinPlayer('Jogador 6', 'avatar_2');
+    assert.equal(extra.ok, true);
+    const okStart = room6.startGame(p5[0].id);
+    assert.equal(okStart.ok, true);
+    assert.equal(room6.phase, 'trailer');
+    assert.equal(room6.getPlayerState(p5[0].id)?.role, null);
+
+    assert.equal(room6.skipTrailer(p5[0].id).ok, true);
+    assert.equal(room6.phase, 'roles');
+    assert.notEqual(room6.getPlayerState(p5[0].id)?.role, null);
+
+    const roles6 = room6.players.map((p) => p.role);
+    assert.equal(roles6.filter((r) => r === 'assassin').length, 1);
+    assert.equal(roles6.filter((r) => r === 'detective').length, 1);
+    assert.equal(roles6.filter((r) => r === 'doctor').length, 1);
+    assert.equal(roles6.filter((r) => r === 'employee').length, 3);
+
+    const room10 = createTestRoom();
+    const p10 = addPlayers(room10, 10);
+    assert.equal(room10.startGame(p10[0].id).ok, true);
+    const roles10 = room10.players.map((p) => p.role);
+    assert.equal(roles10.filter((r) => r === 'assassin').length, 2);
+    assert.equal(roles10.filter((r) => r === 'detective').length, 1);
+    assert.equal(roles10.filter((r) => r === 'doctor').length, 1);
+    assert.equal(roles10.filter((r) => r === 'employee').length, 6);
+  });
+
+  it('permite reconexão via playerToken mantendo o mesmo jogador e não vaza papéis na TV', () => {
+    const room = createTestRoom();
+    const players = addPlayers(room, 6);
+    room.startGame(players[0].id);
+
+    const tvState = room.getTvState();
+    assert.equal(tvState.revealedRoles, null);
+
+    room.disconnectPlayer(players[2].id);
+    assert.equal(room.getPlayerState(players[2].id)?.self.connected, false);
+
+    const reconn = room.joinPlayer('Outro Nome', 'avatar_3', players[2].token);
+    assert.equal(reconn.ok, true);
+    if (reconn.ok) {
+      assert.equal(reconn.playerId, players[2].id);
+      assert.equal(room.getPlayerState(players[2].id)?.self.connected, true);
+    }
+  });
+
+  it('bloqueia salas trancadas para funcionários sem chave, mas libera para assassinos', () => {
+    const room = createTestRoom();
+    const players = addPlayers(room, 6);
+    room.startGame(players[0].id);
+    room.startRoundExpediente();
+
+    const assassin = room.players.find((p) => p.role === 'assassin')!;
+    const employee = room.players.find((p) => p.role === 'employee')!;
+
+    assert.equal(room.selectRoom(employee.id, 'diretoria').ok, false);
+    assert.equal(room.selectRoom(assassin.id, 'diretoria').ok, true);
+
+    assert.equal(room.selectRoom(employee.id, 'rh').ok, true);
+    assert.equal(room.pickupItem(employee.id, 'cracha_mestre').ok, true);
+    assert.equal(room.selectRoom(employee.id, 'diretoria').ok, true);
+  });
+
+  it('respeita regras do Médico (sem repetir, 1x si mesmo) e salva vítima de ataque', () => {
+    const room = createTestRoom();
+    const players = addPlayers(room, 6);
+    room.startGame(players[0].id);
+    room.startRoundExpediente();
+
+    const doctor = room.players.find((p) => p.role === 'doctor')!;
+    const assassin = room.players.find((p) => p.role === 'assassin')!;
+    const victim = room.players.find((p) => p.role === 'employee')!;
+
+    assert.equal(room.doctorProtect(doctor.id, victim.id).ok, true);
+    room.selectRoom(assassin.id, 'recepcao');
+    room.selectRoom(victim.id, 'recepcao');
+
+    // Avança para Ataque marcando todos prontos
+    for (const p of room.players) {
+      room.markReadyExpediente(p.id);
+    }
+    assert.equal(room.phase, 'ataque');
+    assert.equal(room.performAttack(assassin.id, victim.id).ok, true);
+
+    // Força resolução do ataque via método privado para teste determinístico
+    (room as unknown as { resolveAtaqueAndStartPlantao: () => void }).resolveAtaqueAndStartPlantao();
+    assert.equal(room.phase, 'plantao');
+    assert.equal(victim.alive, true);
+    assert.equal(room.plantao?.savedByDoctor, true);
+
+    // Próxima rodada: médico não pode repetir victim
+    room.startRoundExpediente();
+    assert.equal(room.doctorProtect(doctor.id, victim.id).ok, false);
+    // Médico pode proteger a si mesmo 1 vez
+    assert.equal(room.doctorProtect(doctor.id, doctor.id).ok, true);
+  });
+
+  it('anula testemunhas com Disjuntor e garante vitória por quests mesmo com fantasma', () => {
+    const room = createTestRoom();
+    const players = addPlayers(room, 6);
+    room.startGame(players[0].id);
+    room.startRoundExpediente();
+
+    const assassin = room.players.find((p) => p.role === 'assassin')!;
+    const emp1 = room.players.filter((p) => p.role === 'employee')[0];
+    const emp2 = room.players.filter((p) => p.role === 'employee')[1];
+
+    room.selectRoom(assassin.id, 'ti');
+    assert.equal(room.pickupItem(assassin.id, 'disjuntor').ok, true);
+    assert.equal(room.useDisjuntor(assassin.id).ok, true);
+    room.selectRoom(emp1.id, 'ti');
+    room.selectRoom(emp2.id, 'ti');
+
+    for (const p of room.players) {
+      room.markReadyExpediente(p.id);
+    }
+    assert.equal(room.performAttack(assassin.id, emp1.id).ok, true);
+    (room as unknown as { resolveAtaqueAndStartPlantao: () => void }).resolveAtaqueAndStartPlantao();
+
+    assert.equal(emp1.alive, false);
+    // Testemunha emp2 NÃO recebe pista por causa do Disjuntor
+    assert.equal(room.getPlayerState(emp2.id)?.witnessClue, null);
+
+    // Fantasma emp1 ainda pode entrar e completar quests até bater questGoal
+    room.startRoundExpediente();
+    let safety = 0;
+    while (room.phase !== 'fim' && safety < 30) {
+      safety++;
+      const q = emp1.quests.find((qt) => !qt.completed)!;
+      room.selectRoom(emp1.id, q.roomId);
+      assert.equal(room.completeQuest(emp1.id, q.id).ok, true);
+    }
+    assert.equal(room.phase, 'fim');
+    assert.equal(room.winner, 'employees');
+  });
+
+  it('suporta Crachá clonado na verificação e visão real no interrogatório do Detetive', () => {
+    const room = createTestRoom();
+    const players = addPlayers(room, 6);
+    room.startGame(players[0].id);
+    room.startRoundExpediente();
+
+    const assassin = room.players.find((p) => p.role === 'assassin')!;
+    const detective = room.players.find((p) => p.role === 'detective')!;
+    const employee = room.players.find((p) => p.role === 'employee')!;
+
+    room.selectRoom(assassin.id, 'recepcao');
+    assert.equal(room.pickupItem(assassin.id, 'cracha_clonado').ok, true);
+    assert.equal(room.toggleClonedBadge(assassin.id).ok, true);
+
+    // Detetive interroga o assassino e vê itens reais sem disfarce
+    assert.equal(room.interrogatePlayer(detective.id, assassin.id).ok, true);
+    const detState = room.getPlayerState(detective.id)!;
+    assert.ok(detState.interrogationResult?.realInventory.includes('grampeador_turbinado'));
+    assert.ok(detState.interrogationResult?.realInventory.includes('cracha_clonado'));
+
+    // Vai para reunião e employee usa carta Verificar item
+    (room as unknown as { finalizeAlibiAndStartReuniao: () => void }).finalizeAlibiAndStartReuniao();
+    employee.cards = [{ id: 'test_verify', type: 'verificar_item' }];
+    const playRes = room.playCard(employee.id, 'test_verify', {
+      targetPlayerId: assassin.id,
+      itemId: 'pendrive',
+    });
+    assert.equal(playRes.ok, true);
+    // Por causa do Crachá clonado armado, o resultado aparece como TEM (true) mesmo sem pendrive
+    const empVerify = room.getPlayerState(employee.id)!.verifyResults[0];
+    assert.equal(empVerify.hasItem, true);
+    assert.equal(assassin.clonedBadgeUsed, true);
+    // TV não recebe o resultado privado
+    assert.equal(room.getTvState().interrogationAnnouncedRound, room.round);
+  });
+
+  it('resolve votação com empate/pular sem demitir e vitória ao demitir assassino', () => {
+    const room = createTestRoom();
+    const players = addPlayers(room, 6);
+    room.startGame(players[0].id);
+    room.startRoundExpediente();
+
+    const assassin = room.players.find((p) => p.role === 'assassin')!;
+    const employees = room.players.filter((p) => p.role !== 'assassin');
+
+    // Vai para votação
+    (room as unknown as { startVotacao: () => void }).startVotacao();
+    // Empate 3x3
+    room.castVote(players[0].id, employees[0].id);
+    room.castVote(players[1].id, employees[0].id);
+    room.castVote(players[2].id, employees[0].id);
+    room.castVote(players[3].id, assassin.id);
+    room.castVote(players[4].id, assassin.id);
+    room.castVote(players[5].id, assassin.id);
+
+    assert.equal(room.voteResult?.wasTieOrSkip, true);
+    assert.equal(assassin.alive, true);
+    assert.equal(employees[0].alive, true);
+
+    // Nova votação demitindo o assassino
+    (room as unknown as { startVotacao: () => void }).startVotacao();
+    for (const p of room.players) {
+      room.castVote(p.id, assassin.id);
+    }
+    assert.equal(room.voteResult?.firedPlayerId, assassin.id);
+    assert.equal(room.voteResult?.revealedRole, 'assassin');
+    assert.equal(assassin.alive, false);
+  });
+});

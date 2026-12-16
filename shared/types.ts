@@ -1,0 +1,295 @@
+export type Role = 'assassin' | 'detective' | 'doctor' | 'employee';
+
+export type Phase =
+  | 'lobby'
+  | 'trailer'
+  | 'roles'
+  | 'expediente'
+  | 'ataque'
+  | 'plantao'
+  | 'alibi'
+  | 'reuniao'
+  | 'votacao'
+  | 'fim';
+
+export type RoomId =
+  | 'recepcao'
+  | 'copa'
+  | 'ti'
+  | 'rh'
+  | 'arquivo'
+  | 'almoxarifado'
+  | 'diretoria'
+  | 'reuniao';
+
+export type ItemId =
+  | 'cracha_mestre'
+  | 'chave_arquivo'
+  | 'pendrive'
+  | 'po_cafe'
+  | 'atestado'
+  | 'grampeador_turbinado'
+  | 'disjuntor'
+  | 'cracha_clonado';
+
+export type CardType =
+  | 'em_branco'
+  | 'verificar_item'
+  | 'questionar'
+  | 'camera_seguranca'
+  | 'silencio_estagiario';
+
+export type AvatarId =
+  | 'avatar_1'
+  | 'avatar_2'
+  | 'avatar_3'
+  | 'avatar_4'
+  | 'avatar_5'
+  | 'avatar_6'
+  | 'avatar_7'
+  | 'avatar_8'
+  | 'avatar_9'
+  | 'avatar_10';
+
+export interface RoomDefinition {
+  id: RoomId;
+  name: string;
+  questName: string;
+  minigameTitle: string;
+  minigameDescription: string;
+  requiredItem: ItemId | null;
+  lockedBy: ItemId | null;
+  pickupItems: ItemId[];
+  assassinPickupItems: ItemId[];
+  color: string;
+  description: string;
+}
+
+export interface ItemDefinition {
+  id: ItemId;
+  name: string;
+  category: 'Chave' | 'Quest' | 'Assassino';
+  effect: string;
+  disguiseName?: string;
+}
+
+export interface CardDefinition {
+  type: CardType;
+  name: string;
+  description: string;
+}
+
+export interface CardInstance {
+  id: string;
+  type: CardType;
+}
+
+export interface QuestTask {
+  id: string;
+  roomId: RoomId;
+  title: string;
+  minigameTitle: string;
+  requiredItem: ItemId | null;
+  completed: boolean;
+  isFake?: boolean;
+}
+
+export interface GameRules {
+  revealRoleOnVote: boolean;
+  playIntroTrailer: boolean;
+  expedienteSeconds: number;
+  ataqueSeconds: number;
+  alibiSeconds: number;
+  reuniaoSeconds: number;
+  votacaoSeconds: number;
+}
+
+export interface PublicPlayer {
+  id: string;
+  name: string;
+  avatar: AvatarId;
+  isHost: boolean;
+  alive: boolean;
+  connected: boolean;
+  isBot: boolean;
+  hasSubmittedAlibi: boolean;
+  hasVoted: boolean;
+  wantsEndMeeting: boolean;
+  readyForPhase: boolean;
+}
+
+export interface AlibiEntry {
+  playerId: string;
+  playerName: string;
+  avatar: AvatarId;
+  roomId: RoomId;
+  actionText: string;
+}
+
+export interface PublicCardEvent {
+  id: string;
+  round: number;
+  type: CardType;
+  actorId: string;
+  actorName: string;
+  targetPlayerId?: string;
+  targetPlayerName?: string;
+  targetRoomId?: RoomId;
+  questionText?: string;
+  cameraCount?: number;
+  timerEndsAt?: number;
+  createdAt: number;
+}
+
+export interface PlantaoReport {
+  round: number;
+  victimId: string | null;
+  victimName: string | null;
+  victimAvatar: AvatarId | null;
+  roomId: RoomId | null;
+  savedByDoctor: boolean;
+  blackoutUsed: boolean;
+  headline: string;
+  subheadline: string;
+}
+
+export interface VoteRevealEntry {
+  voterId: string;
+  voterName: string;
+  targetId: string | 'skip';
+  targetName: string;
+}
+
+export interface VoteResult {
+  round: number;
+  firedPlayerId: string | null;
+  firedPlayerName: string | null;
+  firedPlayerAvatar: AvatarId | null;
+  revealedRole: Role | null;
+  wasTieOrSkip: boolean;
+  votes: VoteRevealEntry[];
+  headline: string;
+}
+
+export interface AssassinChatMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  text: string;
+  timestamp: number;
+}
+
+export interface WitnessClue {
+  round: number;
+  roomId: RoomId;
+  suspects: { id: string; name: string; avatar: AvatarId }[];
+}
+
+export interface InterrogationResult {
+  targetId: string;
+  targetName: string;
+  realInventory: ItemId[];
+  round: number;
+}
+
+export interface VerifyItemResult {
+  cardId: string;
+  targetId: string;
+  targetName: string;
+  itemId: ItemId;
+  hasItem: boolean;
+  visibleInventoryDisguised: string[];
+  round: number;
+}
+
+export interface TvGameState {
+  roomCode: string;
+  joinUrl: string;
+  phase: Phase;
+  round: number;
+  phaseEndsAt: number | null;
+  phaseDurationSeconds: number;
+  rules: GameRules;
+  players: PublicPlayer[];
+  questProgress: number;
+  questGoal: number;
+  blackoutActive: boolean;
+  plantao: PlantaoReport | null;
+  alibis: AlibiEntry[];
+  cardEvents: PublicCardEvent[];
+  interrogationAnnouncedRound: number | null;
+  meetingExtensionsUsed: number;
+  maxMeetingExtensions: number;
+  activeChallengeTimer: {
+    label: string;
+    targetName: string;
+    endsAt: number;
+    kind: 'questionar' | 'silencio';
+  } | null;
+  voteResult: VoteResult | null;
+  winner: 'employees' | 'assassins' | null;
+  winReason: string | null;
+  revealedRoles: Record<string, Role> | null;
+  serverNow: number;
+}
+
+export interface PlayerGameState {
+  roomCode: string;
+  selfId: string;
+  playerToken: string;
+  phase: Phase;
+  round: number;
+  phaseEndsAt: number | null;
+  phaseDurationSeconds: number;
+  rules: GameRules;
+  self: PublicPlayer;
+  role: Role | null;
+  fellowAssassins: { id: string; name: string; avatar: AvatarId; alive: boolean }[];
+  assassinChat: AssassinChatMessage[];
+  players: PublicPlayer[];
+  currentRoomId: RoomId | null;
+  currentAction: string | null;
+  inventory: ItemId[];
+  bluffDeclaredItems: ItemId[];
+  clonedBadgeArmed: boolean;
+  clonedBadgeUsed: boolean;
+  disjuntorUsed: boolean;
+  attackUsedThisRound: boolean;
+  playersInCurrentRoom: { id: string; name: string; avatar: AvatarId }[];
+  quests: QuestTask[];
+  questProgress: number;
+  questGoal: number;
+  doctorProtectedId: string | null;
+  doctorLastProtectedId: string | null;
+  doctorSelfProtectUsed: boolean;
+  detectiveUsed: boolean;
+  interrogationResult: InterrogationResult | null;
+  witnessClue: WitnessClue | null;
+  cards: CardInstance[];
+  verifyResults: VerifyItemResult[];
+  plantao: PlantaoReport | null;
+  alibis: AlibiEntry[];
+  cardEvents: PublicCardEvent[];
+  meetingExtensionsUsed: number;
+  maxMeetingExtensions: number;
+  myVote: string | 'skip' | null;
+  voteResult: VoteResult | null;
+  winner: 'employees' | 'assassins' | null;
+  winReason: string | null;
+  revealedRoles: Record<string, Role> | null;
+  blackoutActive: boolean;
+  serverNow: number;
+}
+
+export const AVATAR_LIST: { id: AvatarId; label: string; image: string; color: string }[] = [
+  { id: 'avatar_1', label: 'Agente 01', image: '/avatars/avatar-1.png', color: '#b91c1c' },
+  { id: 'avatar_2', label: 'Agente 02', image: '/avatars/avatar-2.png', color: '#991b1b' },
+  { id: 'avatar_3', label: 'Agente 03', image: '/avatars/avatar-3.png', color: '#dc2626' },
+  { id: 'avatar_4', label: 'Agente 04', image: '/avatars/avatar-4.png', color: '#b91c1c' },
+  { id: 'avatar_5', label: 'Agente 05', image: '/avatars/avatar-5.png', color: '#991b1b' },
+  { id: 'avatar_6', label: 'Agente 06', image: '/avatars/avatar-6.png', color: '#dc2626' },
+  { id: 'avatar_7', label: 'Agente 07', image: '/avatars/avatar-7.png', color: '#b91c1c' },
+  { id: 'avatar_8', label: 'Agente 08', image: '/avatars/avatar-8.png', color: '#991b1b' },
+  { id: 'avatar_9', label: 'Agente 09', image: '/avatars/avatar-9.png', color: '#dc2626' },
+  { id: 'avatar_10', label: 'Agente 10', image: '/avatars/avatar-10.png', color: '#b91c1c' },
+];

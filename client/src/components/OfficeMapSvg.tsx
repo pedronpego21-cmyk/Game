@@ -1,0 +1,234 @@
+import React, { useState } from 'react';
+import { ItemId, RoomId } from '@shared/types';
+import { ROOMS_CLIENT } from '../data/catalog';
+
+interface OfficeMapSvgProps {
+  selectedRoomId?: RoomId | null;
+  onSelectRoom?: (roomId: RoomId) => void;
+  inventory?: ItemId[];
+  isAssassin?: boolean;
+  isGhost?: boolean;
+  blackoutActive?: boolean;
+  highlightRoomId?: RoomId | null;
+  roomLabelsExtra?: Partial<Record<RoomId, string>>;
+  compact?: boolean;
+  maxHeight?: string;
+}
+
+const ROOM_REGIONS: {
+  id: RoomId;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  labelY?: number;
+}[] = [
+  { id: 'almoxarifado', x: 52, y: 45, w: 238, h: 345 },
+  { id: 'reuniao', x: 302, y: 45, w: 262, h: 278 },
+  { id: 'diretoria', x: 576, y: 45, w: 238, h: 345 },
+  { id: 'arquivo', x: 52, y: 418, w: 238, h: 302 },
+  { id: 'ti', x: 576, y: 418, w: 238, h: 302 },
+  { id: 'rh', x: 52, y: 738, w: 204, h: 295 },
+  { id: 'recepcao', x: 312, y: 818, w: 240, h: 215 },
+  { id: 'copa', x: 608, y: 748, w: 206, h: 285 },
+];
+
+export const OfficeMapSvg: React.FC<OfficeMapSvgProps> = ({
+  selectedRoomId,
+  onSelectRoom,
+  inventory = [],
+  isAssassin = false,
+  isGhost = false,
+  blackoutActive = false,
+  highlightRoomId = null,
+  roomLabelsExtra,
+  compact = false,
+  maxHeight,
+}) => {
+  const [hoveredId, setHoveredId] = useState<RoomId | null>(null);
+
+  return (
+    <div style={{ position: 'relative', width: '100%', display: 'flex', justifyContent: 'center' }}>
+      <svg
+        viewBox="0 0 864 1152"
+        style={{
+          width: '100%',
+          maxHeight: maxHeight ?? 'none',
+          height: 'auto',
+          display: 'block',
+          borderRadius: 12,
+          background: '#0b090a',
+          border: '2px solid #7f1d1d',
+          boxShadow: '0 0 26px rgba(220, 38, 38, 0.25)',
+        }}
+      >
+        {/* Illustrated office map image */}
+        <image
+          href="/map/office-map.png"
+          x="0"
+          y="0"
+          width="864"
+          height="1152"
+          preserveAspectRatio="xMidYMid meet"
+        />
+
+        {/* Blackout overlay */}
+        {blackoutActive && (
+          <rect
+            x="0"
+            y="0"
+            width="864"
+            height="1152"
+            fill="rgba(4, 2, 3, 0.76)"
+            pointerEvents="none"
+          />
+        )}
+
+        {/* Clickable Room Overlays */}
+        {ROOM_REGIONS.map((box) => {
+          const room = ROOMS_CLIENT[box.id];
+          const isLocked =
+            Boolean(room.lockedBy) &&
+            !isAssassin &&
+            !isGhost &&
+            !inventory.includes(room.lockedBy!);
+          const isSelected = selectedRoomId === box.id;
+          const isHighlighted = highlightRoomId === box.id;
+          const isHovered = hoveredId === box.id && Boolean(onSelectRoom);
+          const extra = roomLabelsExtra?.[box.id];
+
+          const badgeW = Math.min(box.w - 16, compact ? 186 : 196);
+          const badgeH = compact ? 42 : 40;
+          const badgeX = box.x + (box.w - badgeW) / 2;
+          const badgeY = box.y + box.h - badgeH - 10;
+
+          return (
+            <g
+              key={box.id}
+              onClick={() => {
+                if (onSelectRoom) onSelectRoom(box.id);
+              }}
+              onMouseEnter={() => setHoveredId(box.id)}
+              onMouseLeave={() => setHoveredId(null)}
+              style={{ cursor: onSelectRoom ? 'pointer' : 'default' }}
+            >
+              {/* Room highlight fill/stroke */}
+              <rect
+                x={box.x}
+                y={box.y}
+                width={box.w}
+                height={box.h}
+                rx="10"
+                fill={
+                  isHighlighted
+                    ? 'rgba(220, 38, 38, 0.28)'
+                    : isSelected
+                    ? 'rgba(220, 38, 38, 0.22)'
+                    : isHovered
+                    ? 'rgba(230, 213, 184, 0.14)'
+                    : isLocked
+                    ? 'rgba(6, 5, 6, 0.45)'
+                    : 'rgba(0, 0, 0, 0.01)'
+                }
+                stroke={
+                  isHighlighted
+                    ? '#ef4444'
+                    : isSelected
+                    ? '#f4e8d1'
+                    : isHovered
+                    ? '#e6d5b8'
+                    : 'rgba(230, 213, 184, 0.25)'
+                }
+                strokeWidth={isSelected || isHighlighted ? 5 : isHovered ? 3 : 1.5}
+              />
+
+              {/* Room Dossier Label */}
+              <rect
+                x={badgeX}
+                y={badgeY}
+                width={badgeW}
+                height={badgeH}
+                rx="7"
+                fill={
+                  isHighlighted
+                    ? '#991b1b'
+                    : isSelected
+                    ? '#7f1d1d'
+                    : 'rgba(12, 9, 10, 0.88)'
+                }
+                stroke={isHighlighted || isSelected ? '#f4e8d1' : '#8b1e24'}
+                strokeWidth="2"
+              />
+              <text
+                x={box.x + box.w / 2}
+                y={badgeY + (compact ? 25 : 24)}
+                textAnchor="middle"
+                fontSize={compact ? '15.5' : '15'}
+                fontWeight="700"
+                fill="#f4e8d1"
+                fontFamily="'Special Elite', 'Courier Prime', monospace"
+              >
+                {room.lockedBy ? (isLocked ? '🔒 ' : '🔓 ') : ''}
+                {room.name}
+              </text>
+
+              {/* Status ribbon at top of room if selected/highlighted/extra */}
+              {(isSelected || isHighlighted || extra) && (
+                <g>
+                  <rect
+                    x={box.x + 14}
+                    y={box.y + 10}
+                    width={box.w - 28}
+                    height="28"
+                    rx="6"
+                    fill={isHighlighted ? '#dc2626' : '#110d0e'}
+                    stroke="#f4e8d1"
+                    strokeWidth="2"
+                  />
+                  <text
+                    x={box.x + box.w / 2}
+                    y={box.y + 29}
+                    textAnchor="middle"
+                    fontSize="13.5"
+                    fontWeight="700"
+                    fill="#f4e8d1"
+                    fontFamily="'Courier Prime', monospace"
+                  >
+                    {extra ?? (isHighlighted ? '⚠ LOCAL DA OCORRÊNCIA' : '★ VOCÊ ESTÁ AQUI')}
+                  </text>
+                </g>
+              )}
+            </g>
+          );
+        })}
+
+        {/* Blackout Alert Banner */}
+        {blackoutActive && (
+          <g pointerEvents="none">
+            <rect
+              x="132"
+              y="540"
+              width="600"
+              height="68"
+              rx="10"
+              fill="rgba(20, 6, 8, 0.94)"
+              stroke="#ef4444"
+              strokeWidth="3"
+            />
+            <text
+              x="432"
+              y="582"
+              textAnchor="middle"
+              fontSize="24"
+              fontWeight="700"
+              fill="#fecaca"
+              fontFamily="'Special Elite', monospace"
+            >
+              ⚡ QUEDA DE ENERGIA — SEM TESTEMUNHAS ⚡
+            </text>
+          </g>
+        )}
+      </svg>
+    </div>
+  );
+};
