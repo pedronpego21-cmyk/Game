@@ -1,19 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Volume2, VolumeX, Zap, ShieldCheck, Search, Trophy, AlertTriangle, BookOpen, FileText } from 'lucide-react';
+import { Volume2, VolumeX, Zap, ShieldCheck, Search, Trophy, AlertTriangle, BookOpen, FileText, Play } from 'lucide-react';
 import { TvGameState } from '@shared/types';
 import { emitAck, getSocket } from '../socket';
 import { CARDS_CLIENT, ROLE_INFO, ROOMS_CLIENT } from '../data/catalog';
 import { AvatarBadge } from '../components/AvatarBadge';
 import { CrimeDossierCard, REPORT_TAG_META } from '../components/CrimeDossierCard';
 import { CardArtwork, MeetingTableScene } from '../components/GameAssets';
+import { FullscreenVideoOverlay } from '../components/FullscreenVideoPlayer';
 import { OfficeMapSvg } from '../components/OfficeMapSvg';
 import { TimeRulesEditor } from '../components/TimeRulesEditor';
 import { TutorialModal } from '../components/TutorialModal';
 import {
   EventClipOverlay,
   GameEventClipKey,
-  InlineEventClip,
 } from '../components/EventClipPlayer';
 import { soundFx } from '../audio/soundFx';
 
@@ -97,7 +97,9 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
           setActiveClip('meeting_alarm');
         } else if (state.phase === 'fim') {
           soundFx.victory();
-          setActiveClip(null);
+          if (state.winner) {
+            setActiveClip(state.winner === 'employees' ? 'win_employees' : 'win_assassins');
+          }
         } else {
           soundFx.phaseStart();
         }
@@ -371,10 +373,14 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
 
       {/* PHASE: TRAILER */}
       {tvState.phase === 'trailer' && (
-        <TrailerCinemaPlayer
-          tvMuted={muted}
+        <FullscreenVideoOverlay
+          src="/media/intro-trailer.mp4"
+          badge="🎬 ARQUIVO CONFIDENCIAL • TRAILER DE ABERTURA"
+          title="Reunião da Firma — Abertura"
+          muted={muted}
+          closeLabel="Pular Trailer"
           onEnded={() => emitAck('tv:trailerEnded')}
-          onSkip={() => emitAck('tv:skipTrailer')}
+          onClose={() => emitAck('tv:skipTrailer')}
         />
       )}
 
@@ -747,12 +753,17 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
                 ? '🏆 OS FUNCIONÁRIOS VENCERAM!'
                 : '🔪 OS ASSASSINOS DOMINARAM A FIRMA!'}
             </h2>
-            <p style={{ fontSize: 20, fontWeight: 700, margin: '8px 0 0' }}>{tvState.winReason}</p>
+            <p style={{ fontSize: 20, fontWeight: 700, margin: '8px 0 14px' }}>{tvState.winReason}</p>
             {tvState.winner && (
-              <InlineEventClip
-                clipKey={tvState.winner === 'employees' ? 'win_employees' : 'win_assassins'}
-                tvMuted={muted}
-              />
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() =>
+                  setActiveClip(tvState.winner === 'employees' ? 'win_employees' : 'win_assassins')
+                }
+              >
+                <Play size={16} /> Reassistir Cena da Vitória (Tela Cheia)
+              </button>
             )}
           </div>
 
@@ -790,71 +801,6 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       )}
 
       <TutorialModal open={showTutorial} onClose={() => setShowTutorial(false)} />
-    </div>
-  );
-};
-
-const TrailerCinemaPlayer: React.FC<{
-  tvMuted: boolean;
-  onEnded: () => void;
-  onSkip: () => void;
-}> = ({ tvMuted, onEnded, onSkip }) => {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [needsUnmute, setNeedsUnmute] = useState(false);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.muted = tvMuted;
-    video.play().catch(() => {
-      // Browser autoplay policy blocked unmuted playback; fall back to muted autoplay
-      video.muted = true;
-      setNeedsUnmute(true);
-      video.play().catch(() => {});
-    });
-  }, [tvMuted]);
-
-  const handleEnableSound = () => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.muted = false;
-    setNeedsUnmute(false);
-    video.play().catch(() => {});
-  };
-
-  return (
-    <div
-      className="cartoon-box dark col-gap"
-      style={{ alignItems: 'center', padding: 18, borderColor: '#dc2626' }}
-    >
-      <div className="row-gap" style={{ width: '100%', justifyContent: 'space-between' }}>
-        <span className="pill red">🎬 ARQUIVO CONFIDENCIAL • TRAILER DE ABERTURA</span>
-        <div className="row-gap">
-          {needsUnmute && (
-            <button type="button" className="btn-secondary" onClick={handleEnableSound}>
-              🔊 Ativar Som do Trailer
-            </button>
-          )}
-          <button type="button" className="btn-ghost" onClick={onSkip}>
-            ⏭️ Pular Trailer
-          </button>
-        </div>
-      </div>
-
-      <video
-        ref={videoRef}
-        src="/media/intro-trailer.mp4"
-        playsInline
-        controls
-        onEnded={onEnded}
-        style={{
-          width: '100%',
-          maxHeight: '72vh',
-          borderRadius: 10,
-          border: '2px solid #7f1d1d',
-          background: '#000',
-        }}
-      />
     </div>
   );
 };

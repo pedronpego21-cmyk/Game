@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { BookOpen, ChevronLeft, ChevronRight, Play, X } from 'lucide-react';
+import { FullscreenVideoOverlay } from './FullscreenVideoPlayer';
 
 interface TutorialModalProps {
   open: boolean;
@@ -53,8 +54,29 @@ const STEPS = [
 
 export const TutorialModal: React.FC<TutorialModalProps> = ({ open, onClose }) => {
   const [stepIdx, setStepIdx] = useState(0);
+  const [showVideo, setShowVideo] = useState(true);
+
+  useEffect(() => {
+    if (open) {
+      setShowVideo(true);
+      setStepIdx(0);
+    }
+  }, [open]);
 
   if (!open) return null;
+
+  if (showVideo) {
+    return (
+      <FullscreenVideoOverlay
+        src="/media/tutorial-video.mp4"
+        badge="MANUAL DO INVESTIGADOR • VÍDEO TUTORIAL"
+        title="Como Jogar — Reunião da Firma"
+        closeLabel="Ver Guia Escrito"
+        onEnded={() => setShowVideo(false)}
+        onClose={() => setShowVideo(false)}
+      />
+    );
+  }
 
   const step = STEPS[stepIdx];
 
@@ -66,9 +88,19 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({ open, onClose }) =
             <BookOpen size={18} color="#ef4444" />
             <strong style={{ fontSize: 16 }}>MANUAL DO INVESTIGADOR</strong>
           </div>
-          <button type="button" className="btn-ghost" onClick={onClose} style={{ padding: '6px 10px' }}>
-            <X size={16} /> Fechar
-          </button>
+          <div className="row-gap" style={{ gap: 6 }}>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => setShowVideo(true)}
+              style={{ padding: '6px 10px', fontSize: 12 }}
+            >
+              <Play size={14} /> Vídeo
+            </button>
+            <button type="button" className="btn-ghost" onClick={onClose} style={{ padding: '6px 10px' }}>
+              <X size={16} /> Fechar
+            </button>
+          </div>
         </div>
 
         <div className="col-gap" style={{ padding: '4px 2px' }}>
