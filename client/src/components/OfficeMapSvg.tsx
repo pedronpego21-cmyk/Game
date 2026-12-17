@@ -97,10 +97,10 @@ export const OfficeMapSvg: React.FC<OfficeMapSvgProps> = ({
           const isHovered = hoveredId === box.id && Boolean(onSelectRoom);
           const extra = roomLabelsExtra?.[box.id];
 
-          const badgeW = Math.min(box.w - 16, compact ? 186 : 196);
-          const badgeH = compact ? 42 : 40;
+          const badgeW = Math.min(box.w - 6, compact ? 198 : 228);
+          const badgeH = compact ? 48 : 54;
           const badgeX = box.x + (box.w - badgeW) / 2;
-          const badgeY = box.y + box.h - badgeH - 10;
+          const badgeY = box.y + box.h - badgeH - 7;
 
           return (
             <g
@@ -161,9 +161,9 @@ export const OfficeMapSvg: React.FC<OfficeMapSvgProps> = ({
               />
               <text
                 x={box.x + box.w / 2}
-                y={badgeY + (compact ? 25 : 24)}
+                y={badgeY + (compact ? 30 : 34)}
                 textAnchor="middle"
-                fontSize={compact ? '15.5' : '15'}
+                fontSize={compact ? '18' : '21'}
                 fontWeight="700"
                 fill="#f4e8d1"
                 fontFamily="'Special Elite', 'Courier Prime', monospace"
@@ -176,10 +176,10 @@ export const OfficeMapSvg: React.FC<OfficeMapSvgProps> = ({
               {(isSelected || isHighlighted || extra) && (
                 <g>
                   <rect
-                    x={box.x + 14}
+                    x={box.x + 10}
                     y={box.y + 10}
-                    width={box.w - 28}
-                    height="28"
+                    width={box.w - 20}
+                    height={compact ? 28 : 32}
                     rx="6"
                     fill={isHighlighted ? '#dc2626' : '#110d0e'}
                     stroke="#f4e8d1"
@@ -187,9 +187,9 @@ export const OfficeMapSvg: React.FC<OfficeMapSvgProps> = ({
                   />
                   <text
                     x={box.x + box.w / 2}
-                    y={box.y + 29}
+                    y={box.y + (compact ? 29 : 31)}
                     textAnchor="middle"
-                    fontSize="13.5"
+                    fontSize={compact ? '13.5' : '15.5'}
                     fontWeight="700"
                     fill="#f4e8d1"
                     fontFamily="'Courier Prime', monospace"
@@ -219,7 +219,7 @@ export const OfficeMapSvg: React.FC<OfficeMapSvgProps> = ({
               x="432"
               y="582"
               textAnchor="middle"
-              fontSize="24"
+              fontSize="26"
               fontWeight="700"
               fill="#fecaca"
               fontFamily="'Special Elite', monospace"

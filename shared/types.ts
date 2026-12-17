@@ -314,14 +314,14 @@ export interface AvatarDefinition {
 }
 
 export const AVATAR_LIST: AvatarDefinition[] = [
-  { id: 'avatar_1', label: 'Agente 01', badgeCode: 'EXP-01', jobTitle: 'Analista de Operações', image: '/avatars/avatar-1.png', color: '#b91c1c' },
-  { id: 'avatar_2', label: 'Agente 02', badgeCode: 'EXP-02', jobTitle: 'Estagiário de Campo', image: '/avatars/avatar-2.png', color: '#991b1b' },
-  { id: 'avatar_3', label: 'Agente 03', badgeCode: 'EXP-03', jobTitle: 'Coordenador Comercial', image: '/avatars/avatar-3.png', color: '#dc2626' },
-  { id: 'avatar_4', label: 'Agente 04', badgeCode: 'EXP-04', jobTitle: 'Relações Públicas', image: '/avatars/avatar-4.png', color: '#b91c1c' },
-  { id: 'avatar_5', label: 'Agente 05', badgeCode: 'EXP-05', jobTitle: 'Analista de RH', image: '/avatars/avatar-5.png', color: '#991b1b' },
-  { id: 'avatar_6', label: 'Agente 06', badgeCode: 'EXP-06', jobTitle: 'Gestora de Contas', image: '/avatars/avatar-6.png', color: '#dc2626' },
-  { id: 'avatar_7', label: 'Agente 07', badgeCode: 'EXP-07', jobTitle: 'Técnico de TI', image: '/avatars/avatar-7.png', color: '#b91c1c' },
-  { id: 'avatar_8', label: 'Agente 08', badgeCode: 'EXP-08', jobTitle: 'Auditoria Interna', image: '/avatars/avatar-8.png', color: '#991b1b' },
-  { id: 'avatar_9', label: 'Agente 09', badgeCode: 'EXP-09', jobTitle: 'Supervisor Financeiro', image: '/avatars/avatar-9.png', color: '#dc2626' },
-  { id: 'avatar_10', label: 'Agente 10', badgeCode: 'EXP-10', jobTitle: 'Diretor de Compliance', image: '/avatars/avatar-10.png', color: '#b91c1c' },
+  { id: 'avatar_1', label: 'Agente 01', badgeCode: 'EXP-01', jobTitle: 'Analista de Operações', image: '/avatars/avatar-1.png?v=polaroid2', color: '#b91c1c' },
+  { id: 'avatar_2', label: 'Agente 02', badgeCode: 'EXP-02', jobTitle: 'Estagiário de Campo', image: '/avatars/avatar-2.png?v=polaroid2', color: '#991b1b' },
+  { id: 'avatar_3', label: 'Agente 03', badgeCode: 'EXP-03', jobTitle: 'Coordenador Comercial', image: '/avatars/avatar-3.png?v=polaroid2', color: '#dc2626' },
+  { id: 'avatar_4', label: 'Agente 04', badgeCode: 'EXP-04', jobTitle: 'Relações Públicas', image: '/avatars/avatar-4.png?v=polaroid2', color: '#b91c1c' },
+  { id: 'avatar_5', label: 'Agente 05', badgeCode: 'EXP-05', jobTitle: 'Analista de RH', image: '/avatars/avatar-5.png?v=polaroid2', color: '#991b1b' },
+  { id: 'avatar_6', label: 'Agente 06', badgeCode: 'EXP-06', jobTitle: 'Gestora de Contas', image: '/avatars/avatar-6.png?v=polaroid2', color: '#dc2626' },
+  { id: 'avatar_7', label: 'Agente 07', badgeCode: 'EXP-07', jobTitle: 'Técnico de TI', image: '/avatars/avatar-7.png?v=polaroid2', color: '#b91c1c' },
+  { id: 'avatar_8', label: 'Agente 08', badgeCode: 'EXP-08', jobTitle: 'Auditoria Interna', image: '/avatars/avatar-8.png?v=polaroid2', color: '#991b1b' },
+  { id: 'avatar_9', label: 'Agente 09', badgeCode: 'EXP-09', jobTitle: 'Supervisor Financeiro', image: '/avatars/avatar-9.png?v=polaroid2', color: '#dc2626' },
+  { id: 'avatar_10', label: 'Agente 10', badgeCode: 'EXP-10', jobTitle: 'Diretor de Compliance', image: '/avatars/avatar-10.png?v=polaroid2', color: '#b91c1c' },
 ];

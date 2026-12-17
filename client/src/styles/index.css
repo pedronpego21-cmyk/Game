@@ -229,13 +229,23 @@ button:disabled {
 
 /* TV Layout */
 .tv-shell {
-  max-width: 1360px;
+  max-width: 1640px;
   margin: 0 auto;
-  padding: 18px 24px 28px;
+  padding: 22px 30px 36px;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
+  font-size: 18px;
+}
+
+.tv-shell .btn-primary,
+.tv-shell .btn-secondary,
+.tv-shell .btn-danger,
+.tv-shell .btn-success,
+.tv-shell .btn-ghost {
+  font-size: 17px;
+  padding: 11px 18px;
 }
 
 .tv-shell.blackout {
@@ -248,21 +258,21 @@ button:disabled {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  border-bottom: 1.5px solid rgba(220, 38, 38, 0.35);
-  padding-bottom: 14px;
+  gap: 18px;
+  border-bottom: 2px solid rgba(220, 38, 38, 0.45);
+  padding-bottom: 16px;
 }
 
 .timer-badge {
   font-family: 'Bebas Neue', 'Special Elite', monospace;
-  font-size: 32px;
+  font-size: 48px;
   letter-spacing: 2px;
-  padding: 6px 20px;
+  padding: 8px 26px;
   border-radius: 10px;
   background: #1a0b0d;
   color: var(--beige-bright);
-  border: 2px solid var(--red);
-  box-shadow: 0 0 18px rgba(220, 38, 38, 0.35);
+  border: 2.5px solid var(--red);
+  box-shadow: 0 0 22px rgba(220, 38, 38, 0.45);
 }
 
 .timer-badge.urgent {
@@ -279,9 +289,9 @@ button:disabled {
 
 .quest-bar-outer {
   width: 100%;
-  height: 22px;
+  height: 32px;
   background: #090708;
-  border: 1.5px solid var(--border-beige);
+  border: 2px solid var(--border-beige);
   border-radius: 999px;
   overflow: hidden;
   position: relative;
@@ -295,32 +305,33 @@ button:disabled {
 
 .tv-lobby-grid {
   display: grid;
-  grid-template-columns: 360px 1fr;
-  gap: 20px;
+  grid-template-columns: 410px 1fr;
+  gap: 24px;
   align-items: start;
 }
 
 .tv-map-grid {
   display: grid;
-  grid-template-columns: minmax(320px, 500px) 1fr;
-  gap: 20px;
+  grid-template-columns: minmax(400px, 560px) 1fr;
+  gap: 24px;
   align-items: start;
 }
 
 .player-grid-tv {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 16px;
 }
 
 .player-card-tv {
   background: #140f10;
-  border: 1.5px solid #3d2427;
+  border: 2px solid #4a2a2e;
   border-radius: 10px;
-  padding: 10px 12px;
+  padding: 14px 16px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
+  font-size: 18px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
 }
 
@@ -332,13 +343,17 @@ button:disabled {
 
 /* Phone Layout */
 .phone-shell {
-  max-width: 500px;
+  max-width: 520px;
   margin: 0 auto;
   padding: 12px 14px 44px;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.phone-shell.picker-shell {
+  max-width: 580px;
 }
 
 .phone-topbar {
@@ -677,36 +692,94 @@ button:disabled {
   border: 1px solid rgba(239, 68, 68, 0.5);
 }
 
-/* Dossier Avatar Picker (2 columns for rich cards) */
+/* Dossier Avatar Picker (large vertical Polaroid cards) */
+.selected-avatar-spotlight {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 2.5px solid #ef4444;
+  background: linear-gradient(135deg, rgba(127, 29, 29, 0.42) 0%, rgba(14, 10, 11, 0.96) 100%);
+  box-shadow: 0 0 26px rgba(220, 38, 38, 0.42);
+}
+
+.spotlight-portrait-wrap {
+  width: clamp(132px, 38vw, 172px);
+  flex-shrink: 0;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(244, 232, 209, 0.08);
+  border: 2px solid rgba(244, 232, 209, 0.5);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.7);
+}
+
 .avatar-dossier-picker {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 12px;
 }
 
 .avatar-dossier-opt {
   position: relative;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: 8px;
-  padding: 8px;
-  border-radius: 10px;
-  border: 1.5px solid #3a2628;
-  background: #0d090a;
+  padding: 8px 8px 10px;
+  border-radius: 12px;
+  border: 2px solid #3a2628;
+  background: #110c0d;
   color: var(--beige);
   cursor: pointer;
-  text-align: left;
+  text-align: center;
   font-family: 'Courier Prime', monospace;
+  transition: transform 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.avatar-card-media {
+  position: relative;
+  width: 100%;
+}
+
+.avatar-corner-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  font-family: 'Special Elite', 'Courier Prime', monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+}
+
+.avatar-corner-badge.selected {
+  background: #dc2626;
+  color: #fff5f5;
+  border: 1.5px solid #f4e8d1;
+}
+
+.avatar-corner-badge.locked {
+  background: rgba(10, 8, 9, 0.92);
+  color: #fecaca;
+  border: 1.5px solid #ef4444;
+}
+
+.avatar-dossier-opt:hover:not(:disabled) {
+  border-color: #e6d5b8;
+  transform: translateY(-2px);
 }
 
 .avatar-dossier-opt.selected {
   border-color: #ef4444;
-  background: rgba(185, 28, 28, 0.22);
-  box-shadow: 0 0 14px rgba(220, 38, 38, 0.45);
+  background: rgba(185, 28, 28, 0.25);
+  box-shadow: 0 0 18px rgba(220, 38, 38, 0.55);
 }
 
 .avatar-dossier-opt.locked {
-  opacity: 0.48;
+  opacity: 0.45;
   cursor: not-allowed;
   border-style: dashed;
   border-color: #7f1d1d;
@@ -746,6 +819,7 @@ button:disabled {
     gap: 5px;
   }
   .avatar-dossier-picker {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
   }
 }

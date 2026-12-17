@@ -188,9 +188,9 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
   if (error) {
     return (
       <div className="tv-shell" style={{ alignItems: 'center', justifyContent: 'center' }}>
-        <div className="cartoon-box col-gap" style={{ maxWidth: 460, textAlign: 'center' }}>
-          <h2>Ops!</h2>
-          <p>{error}</p>
+        <div className="cartoon-box col-gap" style={{ maxWidth: 520, textAlign: 'center', padding: 28 }}>
+          <h2 style={{ fontSize: 32 }}>Ops!</h2>
+          <p style={{ fontSize: 20 }}>{error}</p>
           <button type="button" className="btn-primary" onClick={() => onNavigate('/tv')}>
             Criar Nova Sala
           </button>
@@ -202,7 +202,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
   if (!tvState) {
     return (
       <div className="tv-shell" style={{ alignItems: 'center', justifyContent: 'center' }}>
-        <div className="cartoon-box">Conectando ao escritório...</div>
+        <div className="cartoon-box" style={{ fontSize: 22, padding: 28 }}>Conectando ao escritório...</div>
       </div>
     );
   }
@@ -228,24 +228,24 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       {/* Top Bar */}
       <div className="tv-topbar">
         <div className="row-gap">
-          <div className="cartoon-box" style={{ padding: '8px 16px' }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#a6957a', letterSpacing: 1 }}>ARQUIVO DA SALA</div>
-            <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: 3, fontFamily: 'Fredoka' }}>
+          <div className="cartoon-box" style={{ padding: '12px 20px' }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: '#a6957a', letterSpacing: 1 }}>ARQUIVO DA SALA</div>
+            <div style={{ fontSize: 36, fontWeight: 800, letterSpacing: 4, fontFamily: 'Fredoka', lineHeight: 1.05 }}>
               {tvState.roomCode}
             </div>
           </div>
           <div>
-            <h1 style={{ fontSize: 28 }}>{phaseLabel[tvState.phase]}</h1>
-            <div className="row-wrap" style={{ marginTop: 4 }}>
-              <span className="pill green">
+            <h1 style={{ fontSize: 40, lineHeight: 1.1 }}>{phaseLabel[tvState.phase]}</h1>
+            <div className="row-wrap" style={{ marginTop: 8 }}>
+              <span className="pill green" style={{ fontSize: 17, padding: '6px 14px' }}>
                 Vivos: {tvState.players.filter((p) => p.alive).length}
               </span>
-              <span className="pill">
+              <span className="pill" style={{ fontSize: 17, padding: '6px 14px' }}>
                 Fantasmas: {tvState.players.filter((p) => !p.alive).length}
               </span>
               {tvState.blackoutActive && (
-                <span className="pill red">
-                  <Zap size={13} /> Luzes Apagadas (Sem Testemunhas!)
+                <span className="pill red" style={{ fontSize: 17, padding: '6px 14px' }}>
+                  <Zap size={18} /> Luzes Apagadas (Sem Testemunhas!)
                 </span>
               )}
             </div>
@@ -259,20 +259,20 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
             </div>
           )}
           <button type="button" className="btn-ghost" onClick={() => setShowTutorial(true)}>
-            <BookOpen size={18} /> Tutorial
+            <BookOpen size={20} /> Tutorial
           </button>
           <button type="button" className="btn-ghost" onClick={toggleMute} title="Som da TV">
-            {muted ? <VolumeX size={20} /> : <Volume2 size={20} />}
+            {muted ? <VolumeX size={24} /> : <Volume2 size={24} />}
           </button>
         </div>
       </div>
 
       {/* Company Quest Bar during match */}
       {tvState.phase !== 'lobby' && tvState.phase !== 'fim' && (
-        <div className="cartoon-box" style={{ padding: '12px 18px' }}>
-          <div className="row-gap" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+        <div className="cartoon-box" style={{ padding: '16px 22px' }}>
+          <div className="row-gap" style={{ justifyContent: 'space-between', marginBottom: 10, fontSize: 22 }}>
             <strong>📊 Barra de Quests da Firma (Progresso Coletivo)</strong>
-            <strong>
+            <strong style={{ color: '#f4e8d1' }}>
               {tvState.questProgress}/{tvState.questGoal} ({questPct}%)
             </strong>
           </div>
@@ -285,25 +285,25 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       {/* PHASE: LOBBY */}
       {tvState.phase === 'lobby' && (
         <div className="tv-lobby-grid">
-          <div className="cartoon-box col-gap" style={{ alignItems: 'center', textAlign: 'center' }}>
-            <h2>Entre pelo Celular</h2>
-            <p style={{ margin: 0, color: '#b8a68a', fontWeight: 700 }}>
+          <div className="cartoon-box col-gap" style={{ alignItems: 'center', textAlign: 'center', padding: 20 }}>
+            <h2 style={{ fontSize: 30 }}>Entre pelo Celular</h2>
+            <p style={{ margin: 0, color: '#d4c09b', fontWeight: 700, fontSize: 19 }}>
               Escaneie o QR Code no mesmo Wi-Fi:
             </p>
             <div
               style={{
                 background: '#f4e8d1',
-                padding: 14,
+                padding: 16,
                 borderRadius: 12,
                 border: '2px solid #dc2626',
               }}
             >
-              <QRCodeSVG value={tvState.joinUrl} size={210} bgColor="#f4e8d1" fgColor="#0b090a" />
+              <QRCodeSVG value={tvState.joinUrl} size={230} bgColor="#f4e8d1" fgColor="#0b090a" />
             </div>
-            <div className="pill blue" style={{ fontSize: 13, wordBreak: 'break-all' }}>
+            <div className="pill blue" style={{ fontSize: 16, wordBreak: 'break-all', padding: '6px 12px' }}>
               {tvState.joinUrl}
             </div>
-            <div style={{ fontSize: 13, color: '#a6957a', fontWeight: 700 }}>
+            <div style={{ fontSize: 16, color: '#b8a68a', fontWeight: 700 }}>
               6 a 16 jogadores • O primeiro a entrar é o Anfitrião
             </div>
             <a
@@ -311,58 +311,58 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
               target="_blank"
               rel="noreferrer"
               className="btn-secondary"
-              style={{ textDecoration: 'none', width: '100%' }}
+              style={{ textDecoration: 'none', width: '100%', fontSize: 16 }}
             >
               Abrir Controle em Nova Aba (Teste)
             </a>
           </div>
 
           <div className="col-gap">
-            <div className="cartoon-box col-gap">
-              <div className="row-gap" style={{ justifyContent: 'space-between' }}>
-                <h2>Fichas Criminais na Sala ({tvState.players.length}/16)</h2>
-                <span className="pill">
+            <div className="cartoon-box col-gap" style={{ padding: 20 }}>
+              <div className="row-gap" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                <h2 style={{ fontSize: 28 }}>Fichas Criminais na Sala ({tvState.players.length}/16)</h2>
+                <span className="pill" style={{ fontSize: 16, padding: '6px 14px' }}>
                   Revelar papel ao demitir: {tvState.rules.revealRoleOnVote ? 'Sim' : 'Não (Difícil)'}
                 </span>
               </div>
 
               {tvState.players.length === 0 ? (
-                <div style={{ padding: 28, textAlign: 'center', color: '#a6957a', fontWeight: 700 }}>
+                <div style={{ padding: 34, textAlign: 'center', color: '#b8a68a', fontWeight: 700, fontSize: 20 }}>
                   Aguardando o primeiro agente escanear o QR Code e escolher sua ficha exclusiva...
                 </div>
               ) : (
                 <div className="player-grid-tv">
                   {tvState.players.map((p) => (
-                    <CrimeDossierCard key={p.id} player={p} />
+                    <CrimeDossierCard key={p.id} player={p} tvScale />
                   ))}
                 </div>
               )}
             </div>
 
-            <div className="cartoon-box col-gap">
-              <h3>⚙️ Configurar Tempos e Regras Iniciais</h3>
-              <div className="row-wrap" style={{ gap: 16 }}>
+            <div className="cartoon-box col-gap" style={{ padding: 20 }}>
+              <h3 style={{ fontSize: 24 }}>⚙️ Configurar Tempos e Regras Iniciais</h3>
+              <div className="row-wrap" style={{ gap: 20 }}>
                 <label className="row-gap">
                   <input
                     type="checkbox"
                     checked={tvState.rules.revealRoleOnVote}
                     onChange={(e) => emitAck('tv:updateRules', { revealRoleOnVote: e.target.checked })}
-                    style={{ width: 20, height: 20 }}
+                    style={{ width: 24, height: 24 }}
                   />
-                  <span style={{ fontWeight: 700, fontSize: 14 }}>Revelar papel ao demitir</span>
+                  <span style={{ fontWeight: 700, fontSize: 18 }}>Revelar papel ao demitir</span>
                 </label>
                 <label className="row-gap">
                   <input
                     type="checkbox"
                     checked={tvState.rules.playIntroTrailer}
                     onChange={(e) => emitAck('tv:updateRules', { playIntroTrailer: e.target.checked })}
-                    style={{ width: 20, height: 20 }}
+                    style={{ width: 24, height: 24 }}
                   />
-                  <span style={{ fontWeight: 700, fontSize: 14 }}>Exibir trailer de abertura</span>
+                  <span style={{ fontWeight: 700, fontSize: 18 }}>Exibir trailer de abertura</span>
                 </label>
               </div>
               <TimeRulesEditor
-                compact
+                tvScale
                 rules={tvState.rules}
                 onUpdate={(partial) => emitAck('tv:updateRules', partial)}
               />
@@ -386,10 +386,10 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
 
       {/* PHASE: ROLES */}
       {tvState.phase === 'roles' && (
-        <div className="cartoon-box" style={{ textAlign: 'center', padding: 48 }}>
-          <div style={{ fontSize: 64 }}>📱👀</div>
-          <h2 style={{ fontSize: 40, marginTop: 10 }}>OLHEM SEUS CELULARES!</h2>
-          <p style={{ fontSize: 20, fontWeight: 700, color: '#b8a68a' }}>
+        <div className="cartoon-box" style={{ textAlign: 'center', padding: 56 }}>
+          <div style={{ fontSize: 72 }}>📱👀</div>
+          <h2 style={{ fontSize: 48, marginTop: 12 }}>OLHEM SEUS CELULARES!</h2>
+          <p style={{ fontSize: 24, fontWeight: 700, color: '#d4c09b' }}>
             Cada pessoa está vendo seu papel secreto e instruções. Não deixe ninguém espiar sua tela!
           </p>
         </div>
@@ -398,16 +398,17 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       {/* PHASE: EXPEDIENTE */}
       {tvState.phase === 'expediente' && (
         <div className="tv-map-grid">
-          <OfficeMapSvg blackoutActive={tvState.blackoutActive} maxHeight="72vh" />
+          <OfficeMapSvg blackoutActive={tvState.blackoutActive} maxHeight="74vh" />
           <div className="col-gap">
             <div className="cartoon-box col-gap">
-              <h3>Fichas dos Agentes (Localizações em Segredo)</h3>
+              <h2 style={{ fontSize: 28 }}>Fichas dos Agentes (Localizações em Segredo)</h2>
               <div className="player-grid-tv">
                 {tvState.players.map((p) => (
                   <CrimeDossierCard
                     key={p.id}
                     player={p}
                     compact
+                    tvScale
                     reports={tvState.reports}
                     statusSubtext={!p.alive ? '👻 Fantasma' : p.readyForPhase ? '✓ Pronto' : '💼 Em campo'}
                   />
@@ -416,21 +417,21 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
             </div>
             {tvState.reports.length > 0 && (
               <div className="cartoon-box col-gap">
-                <h3><FileText size={16} /> Últimos Relatórios Registrados</h3>
-                <div className="col-gap" style={{ maxHeight: 190, overflowY: 'auto' }}>
+                <h2 style={{ fontSize: 26 }}><FileText size={24} /> Últimos Relatórios Registrados</h2>
+                <div className="col-gap" style={{ maxHeight: 270, overflowY: 'auto' }}>
                   {tvState.reports.slice(0, 5).map((r) => {
                     const tagMeta = REPORT_TAG_META[r.tag];
                     return (
-                      <div key={r.id} className="dossier-card" style={{ padding: '7px 10px' }}>
+                      <div key={r.id} className="dossier-card" style={{ padding: '12px 16px' }}>
                         <div className="row-gap" style={{ justifyContent: 'space-between' }}>
-                          <strong style={{ fontSize: 12.5 }}>
+                          <strong style={{ fontSize: 19 }}>
                             {tagMeta.icon} Sobre {r.targetName}
                           </strong>
-                          <span className="pill" style={{ fontSize: 10, padding: '1px 6px' }}>
+                          <span className="pill" style={{ fontSize: 15, padding: '3px 10px' }}>
                             por {r.authorName} (R{r.round})
                           </span>
                         </div>
-                        <div style={{ fontSize: 12.5, color: '#e6d5b8', marginTop: 2 }}>{r.text}</div>
+                        <div style={{ fontSize: 18.5, color: '#f4e8d1', marginTop: 6 }}>{r.text}</div>
                       </div>
                     );
                   })}
@@ -443,10 +444,10 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
 
       {/* PHASE: ATAQUE */}
       {tvState.phase === 'ataque' && (
-        <div className="cartoon-box dark" style={{ textAlign: 'center', padding: 48 }}>
-          <div style={{ fontSize: 60 }}>🌙🔦</div>
-          <h2 style={{ fontSize: 36, marginTop: 10 }}>Luzes baixas no escritório...</h2>
-          <p style={{ fontSize: 19, color: '#cbd5e1', fontWeight: 700 }}>
+        <div className="cartoon-box dark" style={{ textAlign: 'center', padding: 56 }}>
+          <div style={{ fontSize: 68 }}>🌙🔦</div>
+          <h2 style={{ fontSize: 44, marginTop: 12 }}>Luzes baixas no escritório...</h2>
+          <p style={{ fontSize: 24, color: '#cbd5e1', fontWeight: 700 }}>
             Fiquem de olhos fechados ou olhem apenas seus celulares enquanto o turno se encerra.
           </p>
         </div>
@@ -456,28 +457,39 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       {tvState.phase === 'plantao' && tvState.plantao && (
         <div className={tvState.plantao.roomId ? 'tv-map-grid' : 'col-gap'}>
           {tvState.plantao.roomId && (
-            <OfficeMapSvg highlightRoomId={tvState.plantao.roomId} maxHeight="68vh" />
+            <OfficeMapSvg highlightRoomId={tvState.plantao.roomId} maxHeight="70vh" />
           )}
           <div className={`news-banner ${tvState.plantao.savedByDoctor || !tvState.plantao.victimId ? 'good' : ''}`}>
-            <div className="row-gap" style={{ marginBottom: 10 }}>
-              <span className="pill" style={{ background: '#e6d5b8', color: '#120c0d', borderColor: '#f4e8d1' }}>
+            <div className="row-gap" style={{ marginBottom: 12 }}>
+              <span
+                className="pill"
+                style={{
+                  background: '#e6d5b8',
+                  color: '#120c0d',
+                  borderColor: '#f4e8d1',
+                  fontSize: 16,
+                  padding: '6px 14px',
+                }}
+              >
                 📺 PLANTÃO DE NOTÍCIAS DA FIRMA
               </span>
               {tvState.plantao.blackoutUsed && (
-                <span className="pill dark">⚡ Queda de energia registrada</span>
+                <span className="pill dark" style={{ fontSize: 16, padding: '6px 14px' }}>
+                  ⚡ Queda de energia registrada
+                </span>
               )}
             </div>
-            <div className="row-gap" style={{ gap: 20 }}>
+            <div className="row-gap" style={{ gap: 24 }}>
               {tvState.plantao.victimAvatar && (
                 <AvatarBadge
                   avatar={tvState.plantao.victimAvatar}
-                  size={84}
+                  size={124}
                   alive={tvState.plantao.savedByDoctor}
                 />
               )}
               <div>
-                <h2 style={{ fontSize: 32 }}>{tvState.plantao.headline}</h2>
-                <p style={{ fontSize: 18, margin: '8px 0 0', opacity: 0.95, fontWeight: 700 }}>
+                <h2 style={{ fontSize: 42, lineHeight: 1.1 }}>{tvState.plantao.headline}</h2>
+                <p style={{ fontSize: 25, margin: '12px 0 0', opacity: 0.95, fontWeight: 700 }}>
                   {tvState.plantao.subheadline}
                 </p>
               </div>
@@ -489,8 +501,8 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       {/* PHASE: ALIBI */}
       {tvState.phase === 'alibi' && (
         <div className="cartoon-box col-gap">
-          <h2>📝 Preencham seus Álibis no Celular</h2>
-          <p style={{ margin: 0, color: '#b8a68a', fontWeight: 700 }}>
+          <h2 style={{ fontSize: 34 }}>📝 Preencham seus Álibis no Celular</h2>
+          <p style={{ margin: 0, color: '#d4c09b', fontWeight: 700, fontSize: 21 }}>
             Marquem onde estavam e o que faziam — verdade ou mentira!
           </p>
           <div className="player-grid-tv">
@@ -501,6 +513,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
                   key={p.id}
                   player={p}
                   compact
+                  tvScale
                   reports={tvState.reports}
                   statusSubtext={p.hasSubmittedAlibi ? '✓ Álibi enviado' : '✍ Escrevendo...'}
                 />
@@ -523,7 +536,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
                 textAlign: 'center',
               }}
             >
-              <h2 style={{ fontSize: 28 }}>
+              <h2 style={{ fontSize: 34 }}>
                 {tvState.activeChallengeTimer.kind === 'silencio' ? '🔇' : '🎤'}{' '}
                 {tvState.activeChallengeTimer.targetName}: {tvState.activeChallengeTimer.label} —{' '}
                 {challengeLeft}s
@@ -534,8 +547,8 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
           {tvState.interrogationAnnouncedRound === tvState.round && (
             <div className="cartoon-box" style={{ background: '#191311', borderColor: '#e6d5b8' }}>
               <div className="row-gap">
-                <Search size={24} />
-                <strong style={{ fontSize: 18 }}>
+                <Search size={28} />
+                <strong style={{ fontSize: 21 }}>
                   O Detetive realizou um Interrogatório sigiloso nesta rodada! (Resultado apenas no celular do Detetive)
                 </strong>
               </div>
@@ -543,11 +556,11 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
           )}
 
           <div className="tv-map-grid">
-            <MeetingTableScene title="REUNIÃO DA FIRMA" maxHeight="68vh" />
+            <MeetingTableScene title="REUNIÃO DA FIRMA" maxHeight="70vh" />
             <div className="col-gap">
               {/* Quadro de Álibis */}
               <div className="cartoon-box col-gap">
-                <h3>📋 Quadro de Álibis</h3>
+                <h2 style={{ fontSize: 28 }}>📋 Quadro de Álibis</h2>
                 <div className="col-gap">
                   {tvState.alibis.map((a) => (
                     <div
@@ -555,16 +568,21 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
                       className="row-gap"
                       style={{
                         background: '#171213',
-                        border: '1.5px solid #473234',
+                        border: '1.5px solid #5a3c3f',
                         borderRadius: 10,
-                        padding: '8px 12px',
+                        padding: '12px 16px',
+                        gap: 16,
                       }}
                     >
-                      <AvatarBadge avatar={a.avatar} size={38} />
+                      <AvatarBadge avatar={a.avatar} size={64} />
                       <div>
-                        <strong>{a.playerName}</strong>{' '}
-                        <span className="pill blue">{ROOMS_CLIENT[a.roomId].name}</span>
-                        <div style={{ fontSize: 13.5, color: '#b8a68a', fontWeight: 700 }}>
+                        <div style={{ fontSize: 21, fontWeight: 800 }}>
+                          {a.playerName}{' '}
+                          <span className="pill blue" style={{ fontSize: 15.5, padding: '4px 10px' }}>
+                            {ROOMS_CLIENT[a.roomId].name}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: 19.5, color: '#e6d5b8', fontWeight: 700, marginTop: 4 }}>
                           “{a.actionText}”
                         </div>
                       </div>
@@ -575,9 +593,9 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
 
               {/* Cartas Usadas e Controle */}
               <div className="cartoon-box col-gap">
-                <div className="row-gap" style={{ justifyContent: 'space-between' }}>
-                  <h3>🃏 Cartas na Mesa</h3>
-                  <span className="pill">
+                <div className="row-gap" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                  <h2 style={{ fontSize: 28 }}>🃏 Cartas na Mesa</h2>
+                  <span className="pill" style={{ fontSize: 16.5, padding: '6px 14px' }}>
                     Encerrar reunião:{' '}
                     {tvState.players.filter((p) => p.alive && p.wantsEndMeeting).length}/
                     {Math.floor(tvState.players.filter((p) => p.alive).length / 2) + 1} votos
@@ -585,7 +603,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
                 </div>
 
                 {tvState.cardEvents.length === 0 ? (
-                  <p style={{ color: '#a6957a', fontWeight: 700 }}>
+                  <p style={{ color: '#d4c09b', fontWeight: 700, fontSize: 19 }}>
                     Nenhuma carta jogada ainda. Debatam em voz alta!
                   </p>
                 ) : (
@@ -598,41 +616,42 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
                           background: '#191311',
                           border: '1.5px solid #73634b',
                           borderRadius: 10,
-                          padding: 10,
+                          padding: 14,
                           alignItems: 'center',
+                          gap: 16,
                         }}
                       >
                         <CardArtwork
                           type={ev.type === 'verificar_item' ? 'verso' : ev.type}
-                          width={64}
+                          width={92}
                         />
-                        <div style={{ flex: 1 }}>
-                          <strong>
+                        <div style={{ flex: 1, fontSize: 19 }}>
+                          <strong style={{ fontSize: 20.5 }}>
                             {ev.actorName} jogou {CARDS_CLIENT[ev.type].name}
                           </strong>
                           {ev.type === 'em_branco' && (
-                            <p style={{ margin: '4px 0 0', fontWeight: 700 }}>
+                            <p style={{ margin: '6px 0 0', fontWeight: 700 }}>
                               Para <strong>{ev.targetPlayerName}</strong>: “{ev.questionText}”
                             </p>
                           )}
                           {ev.type === 'verificar_item' && (
-                            <p style={{ margin: '4px 0 0', fontWeight: 700, color: '#b8a68a' }}>
+                            <p style={{ margin: '6px 0 0', fontWeight: 700, color: '#d4c09b' }}>
                               Verificou sigilosamente o inventário de <strong>{ev.targetPlayerName}</strong>.
                             </p>
                           )}
                           {ev.type === 'questionar' && (
-                            <p style={{ margin: '4px 0 0', fontWeight: 700 }}>
+                            <p style={{ margin: '6px 0 0', fontWeight: 700 }}>
                               <strong>{ev.targetPlayerName}</strong> deve responder onde estava e com quem (30s).
                             </p>
                           )}
                           {ev.type === 'camera_seguranca' && ev.targetRoomId && (
-                            <p style={{ margin: '4px 0 0', fontWeight: 800, color: '#e6d5b8' }}>
+                            <p style={{ margin: '6px 0 0', fontWeight: 800, color: '#e6d5b8' }}>
                               📹 Câmera de {ROOMS_CLIENT[ev.targetRoomId].name}:{' '}
                               {ev.cameraCount} pessoa(s) passaram lá nesta rodada!
                             </p>
                           )}
                           {ev.type === 'silencio_estagiario' && (
-                            <p style={{ margin: '4px 0 0', fontWeight: 800, color: '#ef4444' }}>
+                            <p style={{ margin: '6px 0 0', fontWeight: 800, color: '#ef4444' }}>
                               🔇 {ev.targetPlayerName} foi silenciado(a) por 30 segundos!
                             </p>
                           )}
@@ -645,26 +664,26 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
 
               {/* Relatórios Investigativos do Caso */}
               <div className="cartoon-box col-gap">
-                <h3>📂 Relatórios das Fichas ({tvState.reports.length})</h3>
+                <h2 style={{ fontSize: 28 }}>📂 Relatórios das Fichas ({tvState.reports.length})</h2>
                 {tvState.reports.length === 0 ? (
-                  <p style={{ color: '#a6957a', fontWeight: 700, margin: 0 }}>
+                  <p style={{ color: '#d4c09b', fontWeight: 700, fontSize: 18.5, margin: 0 }}>
                     Nenhum relatório registrado ainda. Os agentes podem relatar pistas pela aba Fichas no celular.
                   </p>
                 ) : (
-                  <div className="col-gap" style={{ maxHeight: 220, overflowY: 'auto' }}>
+                  <div className="col-gap" style={{ maxHeight: 280, overflowY: 'auto' }}>
                     {tvState.reports.map((r) => {
                       const tagMeta = REPORT_TAG_META[r.tag];
                       return (
-                        <div key={r.id} className="dossier-card">
+                        <div key={r.id} className="dossier-card" style={{ padding: '12px 16px' }}>
                           <div className="row-gap" style={{ justifyContent: 'space-between' }}>
-                            <strong>
+                            <strong style={{ fontSize: 19 }}>
                               {tagMeta.icon} {tagMeta.label} • {r.targetName}
                             </strong>
-                            <span className="pill" style={{ fontSize: 11 }}>
+                            <span className="pill" style={{ fontSize: 15, padding: '3px 10px' }}>
                               por {r.authorName} • R{r.round}
                             </span>
                           </div>
-                          <div style={{ fontSize: 13.5, color: '#f4e8d1', marginTop: 4 }}>
+                          <div style={{ fontSize: 19, color: '#f4e8d1', marginTop: 6 }}>
                             {r.text}
                           </div>
                         </div>
@@ -681,11 +700,11 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       {/* PHASE: VOTAÇÃO */}
       {tvState.phase === 'votacao' && (
         <div className="tv-map-grid">
-          <MeetingTableScene title="VOTAÇÃO DO RH" maxHeight="68vh" />
+          <MeetingTableScene title="VOTAÇÃO DO RH" maxHeight="70vh" />
           <div className="cartoon-box col-gap">
             {!tvState.voteResult ? (
               <>
-                <h2>🗳️ Votação Aberta nos Celulares</h2>
+                <h2 style={{ fontSize: 34 }}>🗳️ Votação Aberta nos Celulares</h2>
                 <div className="player-grid-tv">
                   {tvState.players
                     .filter((p) => p.alive)
@@ -694,6 +713,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
                         key={p.id}
                         player={p}
                         compact
+                        tvScale
                         reports={tvState.reports}
                         statusSubtext={p.hasVoted ? '✓ Voto registrado' : '🗳️ Decidindo...'}
                       />
@@ -704,16 +724,16 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
               <div className="col-gap">
                 <div
                   className={`news-banner ${tvState.voteResult.wasTieOrSkip ? 'good' : ''}`}
-                  style={{ padding: 20 }}
+                  style={{ padding: 24 }}
                 >
-                  <div className="row-gap">
+                  <div className="row-gap" style={{ gap: 20 }}>
                     {tvState.voteResult.firedPlayerAvatar && (
-                      <AvatarBadge avatar={tvState.voteResult.firedPlayerAvatar} size={70} alive={false} />
+                      <AvatarBadge avatar={tvState.voteResult.firedPlayerAvatar} size={112} alive={false} />
                     )}
                     <div>
-                      <h2 style={{ fontSize: 28 }}>{tvState.voteResult.headline}</h2>
+                      <h2 style={{ fontSize: 38, lineHeight: 1.1 }}>{tvState.voteResult.headline}</h2>
                       {tvState.voteResult.firedPlayerId && (
-                        <p style={{ margin: '6px 0 0', fontSize: 17, fontWeight: 800 }}>
+                        <p style={{ margin: '8px 0 0', fontSize: 24, fontWeight: 800 }}>
                           {tvState.voteResult.revealedRole
                             ? `Cargo revelado: ${ROLE_INFO[tvState.voteResult.revealedRole].title}`
                             : 'Modo Difícil: cargo mantido em sigilo!'}
@@ -722,13 +742,13 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
                     </div>
                   </div>
                 </div>
-                <h3>Votos Revelados:</h3>
+                <h3 style={{ fontSize: 26 }}>Votos Revelados:</h3>
                 <div className="player-grid-tv">
                   {tvState.voteResult.votes.map((v) => (
                     <div key={v.voterId} className="player-card-tv">
                       <div>
-                        <strong>{v.voterName}</strong>
-                        <div style={{ fontSize: 13, color: '#b8a68a', fontWeight: 700 }}>
+                        <strong style={{ fontSize: 20 }}>{v.voterName}</strong>
+                        <div style={{ fontSize: 18, color: '#e6d5b8', fontWeight: 700, marginTop: 4 }}>
                           votou em → <span style={{ color: '#ef4444' }}>{v.targetName}</span>
                         </div>
                       </div>
@@ -746,14 +766,14 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
         <div className="col-gap">
           <div
             className={`news-banner ${tvState.winner === 'employees' ? 'good' : ''}`}
-            style={{ textAlign: 'center' }}
+            style={{ textAlign: 'center', padding: 28 }}
           >
-            <h2 style={{ fontSize: 38 }}>
+            <h2 style={{ fontSize: 44 }}>
               {tvState.winner === 'employees'
                 ? '🏆 OS FUNCIONÁRIOS VENCERAM!'
                 : '🔪 OS ASSASSINOS DOMINARAM A FIRMA!'}
             </h2>
-            <p style={{ fontSize: 20, fontWeight: 700, margin: '8px 0 14px' }}>{tvState.winReason}</p>
+            <p style={{ fontSize: 24, fontWeight: 700, margin: '10px 0 18px' }}>{tvState.winReason}</p>
             {tvState.winner && (
               <button
                 type="button"
@@ -762,18 +782,19 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
                   setActiveClip(tvState.winner === 'employees' ? 'win_employees' : 'win_assassins')
                 }
               >
-                <Play size={16} /> Reassistir Cena da Vitória (Tela Cheia)
+                <Play size={20} /> Reassistir Cena da Vitória (Tela Cheia)
               </button>
             )}
           </div>
 
           <div className="cartoon-box col-gap">
-            <h3><Trophy size={18} /> Fichas Criminais Reveladas</h3>
+            <h2 style={{ fontSize: 30 }}><Trophy size={26} /> Fichas Criminais Reveladas</h2>
             <div className="player-grid-tv">
               {tvState.players.map((p) => (
                 <CrimeDossierCard
                   key={p.id}
                   player={p}
+                  tvScale
                   revealedRole={tvState.revealedRoles?.[p.id] ?? null}
                   reports={tvState.reports}
                 />
@@ -785,10 +806,10 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
 
       {/* Footer legend */}
       {tvState.phase === 'lobby' && (
-        <div className="row-wrap" style={{ justifyContent: 'center', opacity: 0.85, fontSize: 13, fontWeight: 700 }}>
-          <span><ShieldCheck size={14} style={{ verticalAlign: 'middle' }} /> Segredos protegidos no servidor</span>
+        <div className="row-wrap" style={{ justifyContent: 'center', opacity: 0.9, fontSize: 16, fontWeight: 700 }}>
+          <span><ShieldCheck size={18} style={{ verticalAlign: 'middle' }} /> Segredos protegidos no servidor</span>
           <span>•</span>
-          <span><AlertTriangle size={14} style={{ verticalAlign: 'middle' }} /> 6–9 jogadores: 1 Assassino | 10–16: 2 Assassinos</span>
+          <span><AlertTriangle size={18} style={{ verticalAlign: 'middle' }} /> 6–9 jogadores: 1 Assassino | 10–16: 2 Assassinos</span>
         </div>
       )}
 

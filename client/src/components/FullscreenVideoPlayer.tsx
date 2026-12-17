@@ -127,8 +127,8 @@ export const FullscreenVideoOverlay: React.FC<FullscreenVideoOverlayProps> = ({
         }}
       >
         <div style={{ pointerEvents: 'auto' }}>
-          <span className="pill red">{badge}</span>
-          <h2 style={{ fontSize: 20, marginTop: 4, textShadow: '0 2px 8px #000' }}>{title}</h2>
+          <span className="pill red" style={{ fontSize: 14, padding: '5px 12px' }}>{badge}</span>
+          <h2 style={{ fontSize: 26, marginTop: 6, textShadow: '0 2px 8px #000' }}>{title}</h2>
         </div>
 
         <div className="row-gap" style={{ pointerEvents: 'auto' }}>

@@ -245,7 +245,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
     const allTenTaken = takenMap.size >= AVATAR_LIST.length;
 
     return (
-      <div className="phone-shell">
+      <div className="phone-shell picker-shell">
         <div className="cartoon-box col-gap">
           <div className="row-gap" style={{ justifyContent: 'space-between' }}>
             <span className="pill">📱 Dossiê Secreto</span>
@@ -293,41 +293,84 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
               <div className="row-gap" style={{ justifyContent: 'space-between' }}>
                 <strong>Escolha sua Ficha de Personagem</strong>
                 {lobbyMeta && (
-                  <span className="pill blue" style={{ fontSize: 11 }}>
+                  <span className="pill blue" style={{ fontSize: 12 }}>
                     {lobbyMeta.playerCount}/16 na sala
                   </span>
                 )}
               </div>
-              <small style={{ display: 'block', marginTop: 2 }}>
+              <small style={{ display: 'block', marginTop: 2, marginBottom: 10 }}>
                 Personagens escolhidos ficam travados para outros jogadores.
               </small>
-              <div className="avatar-dossier-picker" style={{ marginTop: 8 }}>
+
+              {/* Featured Spotlight Preview of Selected Character */}
+              {(() => {
+                const sel = AVATAR_LIST.find((a) => a.id === avatar) ?? AVATAR_LIST[0];
+                return (
+                  <div className="selected-avatar-spotlight" style={{ marginBottom: 14 }}>
+                    <div className="spotlight-portrait-wrap">
+                      <AvatarBadge avatar={sel.id} fillWidth />
+                    </div>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <span className="pill red" style={{ fontSize: 12, padding: '4px 10px' }}>
+                        ✓ SELECIONADO • {sel.badgeCode}
+                      </span>
+                      <div
+                        style={{
+                          fontSize: 24,
+                          fontWeight: 800,
+                          color: '#f4e8d1',
+                          marginTop: 8,
+                          lineHeight: 1.15,
+                        }}
+                      >
+                        {sel.label}
+                      </div>
+                      <div style={{ fontSize: 15, color: '#e6d5b8', fontWeight: 700, marginTop: 4 }}>
+                        Função: {sel.jobTitle}
+                      </div>
+                      <div style={{ fontSize: 12.5, color: '#b8a68a', marginTop: 6 }}>
+                        Sua foto oficial aparecerá em destaque no quadro da TV.
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              <div className="avatar-dossier-picker">
                 {AVATAR_LIST.map((av) => {
                   const takenBy = takenMap.get(av.id);
                   const isLocked = Boolean(takenBy) && !allTenTaken;
+                  const isSelected = avatar === av.id;
                   return (
                     <button
                       key={av.id}
                       type="button"
                       disabled={isLocked}
-                      className={`avatar-dossier-opt ${avatar === av.id ? 'selected' : ''} ${isLocked ? 'locked' : ''}`}
+                      className={`avatar-dossier-opt ${isSelected ? 'selected' : ''} ${isLocked ? 'locked' : ''}`}
                       onClick={() => setAvatar(av.id)}
                     >
-                      <AvatarBadge avatar={av.id} size={42} alive={!isLocked} />
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontSize: 12, fontWeight: 800, color: '#f4e8d1' }}>
+                      <div className="avatar-card-media">
+                        <AvatarBadge avatar={av.id} fillWidth alive={!isLocked} />
+                        {isSelected && !isLocked && (
+                          <span className="avatar-corner-badge selected">✓ SEU</span>
+                        )}
+                        {isLocked && (
+                          <span className="avatar-corner-badge locked">🔒 EM USO</span>
+                        )}
+                      </div>
+                      <div style={{ minWidth: 0, padding: '2px 2px 0' }}>
+                        <div style={{ fontSize: 15, fontWeight: 800, color: '#f4e8d1' }}>
                           {av.badgeCode} • {av.label}
                         </div>
                         <div
                           style={{
-                            fontSize: 10.5,
-                            color: isLocked ? '#fca5a5' : '#b8a68a',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
+                            fontSize: 12.5,
+                            color: isLocked ? '#fca5a5' : '#c7b599',
+                            marginTop: 2,
+                            fontWeight: 700,
                           }}
                         >
-                          {isLocked ? `🔒 Em uso (${takenBy})` : av.jobTitle}
+                          {isLocked ? `Com ${takenBy}` : av.jobTitle}
                         </div>
                       </div>
                     </button>
@@ -358,7 +401,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
       {/* Top Status Bar */}
       <div className="cartoon-box phone-topbar" style={{ padding: '10px 12px' }}>
         <div className="row-gap">
-          <AvatarBadge avatar={playerState.self.avatar} size={40} alive={playerState.self.alive} />
+          <AvatarBadge avatar={playerState.self.avatar} size={54} alive={playerState.self.alive} />
           <div>
             <div style={{ fontWeight: 800, fontSize: 15 }}>
               {playerState.self.name} {playerState.self.isHost && '👑'}
@@ -660,10 +703,10 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                               type="button"
                               disabled={has}
                               className={def.category === 'Assassino' ? 'btn-danger' : 'btn-secondary'}
-                              style={{ fontSize: 13, padding: '6px 10px' }}
+                              style={{ fontSize: 14, padding: '8px 12px' }}
                               onClick={() => runAction('player:pickupItem', { itemId })}
                             >
-                              <ItemIcon itemId={itemId} size={26} />
+                              <ItemIcon itemId={itemId} size={36} />
                               <span>{has ? `✓ ${def.name}` : `+ ${def.name}`}</span>
                             </button>
                           );
@@ -730,11 +773,15 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                             type="button"
                             disabled={isLast || isSelfBlocked}
                             className={selected ? 'btn-success' : 'btn-ghost'}
+                            style={{ padding: '8px 12px' }}
                             onClick={() => runAction('doctor:protect', { targetId: p.id })}
                           >
-                            {selected ? '🛡️ ' : ''}
-                            {p.name}
-                            {p.id === playerState.selfId ? ' (Você)' : ''}
+                            <AvatarBadge avatar={p.avatar} size={38} />
+                            <span>
+                              {selected ? '🛡️ ' : ''}
+                              {p.name}
+                              {p.id === playerState.selfId ? ' (Você)' : ''}
+                            </span>
                           </button>
                         );
                       })}
@@ -781,7 +828,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                         }}
                       >
                         <div className="row-gap">
-                          <ItemIcon itemId={id} size={42} />
+                          <ItemIcon itemId={id} size={54} />
                           <div>
                             <strong>{item.name}</strong>
                             <div style={{ fontSize: 12, color: '#b8a68a', fontWeight: 700 }}>
@@ -838,21 +885,21 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                       {NORMAL_ITEMS_CLIENT.map((itemId) => {
                         const active = playerState.bluffDeclaredItems.includes(itemId);
                         return (
-                          <button
-                            key={itemId}
-                            type="button"
-                            className={active ? 'btn-primary' : 'btn-ghost'}
-                            style={{ fontSize: 12, padding: '5px 8px' }}
-                            onClick={() => {
-                              const next = active
-                                ? playerState.bluffDeclaredItems.filter((x) => x !== itemId)
-                                : [...playerState.bluffDeclaredItems, itemId].slice(0, 3);
-                              runAction('assassin:setBluff', { items: next });
-                            }}
-                          >
-                            <ItemIcon itemId={itemId} size={20} />
-                            <span>{ITEMS_CLIENT[itemId].name}</span>
-                          </button>
+                            <button
+                              key={itemId}
+                              type="button"
+                              className={active ? 'btn-primary' : 'btn-ghost'}
+                              style={{ fontSize: 12.5, padding: '6px 10px' }}
+                              onClick={() => {
+                                const next = active
+                                  ? playerState.bluffDeclaredItems.filter((x) => x !== itemId)
+                                  : [...playerState.bluffDeclaredItems, itemId].slice(0, 3);
+                                runAction('assassin:setBluff', { items: next });
+                              }}
+                            >
+                              <ItemIcon itemId={itemId} size={28} />
+                              <span>{ITEMS_CLIENT[itemId].name}</span>
+                            </button>
                         );
                       })}
                     </div>
@@ -987,9 +1034,11 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                             key={p.id}
                             type="button"
                             className="btn-danger"
+                            style={{ justifyContent: 'flex-start', padding: '10px 14px', gap: 12 }}
                             onClick={() => runAction('assassin:attack', { targetId: p.id })}
                           >
-                            🔪 Eliminar {p.name}
+                            <AvatarBadge avatar={p.avatar} size={50} />
+                            <span style={{ fontSize: 16 }}>🔪 Eliminar {p.name}</span>
                           </button>
                         ))}
                     </div>
@@ -1035,8 +1084,8 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                     className="cartoon-box row-gap"
                     style={{ padding: 10, background: '#110d0e', borderColor: '#dc2626' }}
                   >
-                    <AvatarBadge avatar={s.avatar} size={36} />
-                    <strong>{s.name}</strong>
+                    <AvatarBadge avatar={s.avatar} size={56} />
+                    <strong style={{ fontSize: 15.5 }}>{s.name}</strong>
                   </div>
                 ))}
               </div>
@@ -1123,10 +1172,10 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                     >
                       <div className="row-gap" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
                         <div className="row-gap" style={{ alignItems: 'center' }}>
-                          <CardArtwork type={c.type} width={76} />
+                          <CardArtwork type={c.type} width={92} />
                           <div>
-                            <strong style={{ fontSize: 16 }}>{def.name}</strong>
-                            <div style={{ fontSize: 12.5, color: '#b8a68a', fontWeight: 700, marginTop: 4 }}>
+                            <strong style={{ fontSize: 16.5 }}>{def.name}</strong>
+                            <div style={{ fontSize: 13, color: '#b8a68a', fontWeight: 700, marginTop: 4 }}>
                               {def.description}
                             </div>
                           </div>
@@ -1252,21 +1301,34 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
               <div className="col-gap">
                 {playerState.players
                   .filter((p) => p.alive)
-                  .map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      className="btn-ghost"
-                      style={{ justifyContent: 'flex-start', padding: 12 }}
-                      onClick={() => runAction('player:vote', { targetId: p.id })}
-                    >
-                      <AvatarBadge avatar={p.avatar} size={32} />
-                      <span>{p.name}</span>
-                    </button>
-                  ))}
+                  .map((p) => {
+                    const avMeta = AVATAR_LIST.find((a) => a.id === p.avatar);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className="btn-ghost"
+                        style={{ justifyContent: 'flex-start', padding: '10px 12px', gap: 14, textAlign: 'left' }}
+                        onClick={() => runAction('player:vote', { targetId: p.id })}
+                      >
+                        <AvatarBadge avatar={p.avatar} size={58} />
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 16.5, fontWeight: 800, color: '#f4e8d1' }}>
+                            {p.name}
+                          </div>
+                          {avMeta && (
+                            <div style={{ fontSize: 12, color: '#b8a68a', marginTop: 2 }}>
+                              {avMeta.badgeCode} • {avMeta.jobTitle}
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
                 <button
                   type="button"
                   className="btn-secondary"
+                  style={{ padding: 12, fontSize: 16 }}
                   onClick={() => runAction('player:vote', { targetId: 'skip' })}
                 >
                   ⏭️ Pular Voto
@@ -1324,8 +1386,8 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
             </div>
 
             <div className="row-gap" style={{ alignItems: 'center' }}>
-              <CardArtwork type={playingCard.type} width={88} />
-              <p style={{ margin: 0, fontSize: 13.5, color: '#b8a68a', fontWeight: 700 }}>
+              <CardArtwork type={playingCard.type} width={108} />
+              <p style={{ margin: 0, fontSize: 14, color: '#b8a68a', fontWeight: 700 }}>
                 {CARDS_CLIENT[playingCard.type].description}
               </p>
             </div>
@@ -1333,18 +1395,23 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
             {playingCard.type !== 'camera_seguranca' && (
               <label>
                 <strong>Escolha o colega alvo:</strong>
-                <select
-                  className="select-field"
-                  value={cardTargetPlayer}
-                  onChange={(e) => setCardTargetPlayer(e.target.value)}
-                  style={{ marginTop: 4 }}
-                >
-                  {aliveOthers.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
+                <div className="row-gap" style={{ marginTop: 6 }}>
+                  {(() => {
+                    const targetObj = aliveOthers.find((p) => p.id === cardTargetPlayer) ?? aliveOthers[0];
+                    return targetObj ? <AvatarBadge avatar={targetObj.avatar} size={46} /> : null;
+                  })()}
+                  <select
+                    className="select-field"
+                    value={cardTargetPlayer}
+                    onChange={(e) => setCardTargetPlayer(e.target.value)}
+                  >
+                    {aliveOthers.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </label>
             )}
 
@@ -1365,18 +1432,20 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
             {playingCard.type === 'verificar_item' && (
               <label>
                 <strong>Item a verificar:</strong>
-                <select
-                  className="select-field"
-                  value={cardTargetItem}
-                  onChange={(e) => setCardTargetItem(e.target.value as ItemId)}
-                  style={{ marginTop: 4 }}
-                >
-                  {NORMAL_ITEMS_CLIENT.map((id) => (
-                    <option key={id} value={id}>
-                      {ITEMS_CLIENT[id].name}
-                    </option>
-                  ))}
-                </select>
+                <div className="row-gap" style={{ marginTop: 6 }}>
+                  <ItemIcon itemId={cardTargetItem} size={42} />
+                  <select
+                    className="select-field"
+                    value={cardTargetItem}
+                    onChange={(e) => setCardTargetItem(e.target.value as ItemId)}
+                  >
+                    {NORMAL_ITEMS_CLIENT.map((id) => (
+                      <option key={id} value={id}>
+                        {ITEMS_CLIENT[id].name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </label>
             )}
 
@@ -1749,7 +1818,7 @@ const DetectiveBox: React.FC<{
               <div className="row-wrap" style={{ marginTop: 6 }}>
                 {playerState.interrogationResult.realInventory.map((id) => (
                   <span key={id} className="pill">
-                    <ItemIcon itemId={id} size={22} />
+                    <ItemIcon itemId={id} size={30} />
                     {ITEMS_CLIENT[id].name}
                   </span>
                 ))}
@@ -1761,6 +1830,10 @@ const DetectiveBox: React.FC<{
         <p style={{ margin: 0, fontWeight: 700 }}>Você já utilizou o interrogatório.</p>
       ) : (
         <div className="row-gap">
+          {(() => {
+            const selCandidate = candidates.find((c) => c.id === effectiveTarget);
+            return selCandidate ? <AvatarBadge avatar={selCandidate.avatar} size={46} /> : null;
+          })()}
           <select
             className="select-field"
             value={effectiveTarget}

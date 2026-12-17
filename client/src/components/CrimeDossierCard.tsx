@@ -21,6 +21,7 @@ interface CrimeDossierCardProps {
   onClick?: () => void;
   compact?: boolean;
   highlight?: boolean;
+  tvScale?: boolean;
 }
 
 export const CrimeDossierCard: React.FC<CrimeDossierCardProps> = ({
@@ -31,10 +32,13 @@ export const CrimeDossierCard: React.FC<CrimeDossierCardProps> = ({
   onClick,
   compact = false,
   highlight = false,
+  tvScale = false,
 }) => {
   const avatarMeta = AVATAR_LIST.find((a) => a.id === player.avatar) ?? AVATAR_LIST[0];
   const playerReports = reports.filter((r) => r.targetId === player.id);
   const roleMeta = revealedRole ? ROLE_INFO[revealedRole] : null;
+
+  const photoSize = tvScale ? (compact ? 84 : 96) : compact ? 62 : 76;
 
   return (
     <div
@@ -48,36 +52,48 @@ export const CrimeDossierCard: React.FC<CrimeDossierCardProps> = ({
         }
       }}
       className={`crime-dossier-card ${!player.alive ? 'dead' : ''} ${highlight ? 'highlighted' : ''}`}
-      style={{ cursor: onClick ? 'pointer' : 'default' }}
+      style={{
+        cursor: onClick ? 'pointer' : 'default',
+        padding: tvScale ? 16 : 12,
+      }}
     >
       {/* Top dossier classification header */}
       <div className="dossier-header-strip">
-        <span className="dossier-code">{avatarMeta.badgeCode}</span>
+        <span className="dossier-code" style={{ fontSize: tvScale ? 15 : 12 }}>
+          {avatarMeta.badgeCode}
+        </span>
         {roleMeta ? (
           <span
             className="dossier-stamp"
             style={{
               borderColor: roleMeta.color,
               color: roleMeta.color,
+              fontSize: tvScale ? 14 : 11,
             }}
           >
             {roleMeta.title.toUpperCase()}
           </span>
         ) : !player.alive ? (
-          <span className="dossier-stamp dead">AFASTADO</span>
+          <span className="dossier-stamp dead" style={{ fontSize: tvScale ? 14 : 11 }}>
+            AFASTADO
+          </span>
         ) : player.isHost ? (
-          <span className="dossier-stamp host">ANFITRIÃO</span>
+          <span className="dossier-stamp host" style={{ fontSize: tvScale ? 14 : 11 }}>
+            ANFITRIÃO
+          </span>
         ) : (
-          <span className="dossier-stamp">ATIVO</span>
+          <span className="dossier-stamp" style={{ fontSize: tvScale ? 14 : 11 }}>
+            ATIVO
+          </span>
         )}
       </div>
 
       {/* Mugshot + Info */}
-      <div className="row-gap" style={{ alignItems: 'center', gap: compact ? 10 : 12 }}>
+      <div className="row-gap" style={{ alignItems: 'center', gap: tvScale ? 16 : 12 }}>
         <div className="mugshot-frame">
           <AvatarBadge
             avatar={player.avatar}
-            size={compact ? 48 : 56}
+            size={photoSize}
             alive={player.alive}
             disconnected={!player.connected}
           />
@@ -87,30 +103,34 @@ export const CrimeDossierCard: React.FC<CrimeDossierCardProps> = ({
           <div
             style={{
               fontWeight: 800,
-              fontSize: compact ? 14 : 15,
+              fontSize: tvScale ? 23 : compact ? 16 : 18,
               color: '#f4e8d1',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
+              lineHeight: 1.15,
+              wordBreak: 'break-word',
             }}
           >
             {player.name}
           </div>
           <div
             style={{
-              fontSize: 11.5,
-              color: '#d4c09b',
+              fontSize: tvScale ? 17 : 13,
+              color: '#e6d5b8',
               fontWeight: 700,
-              marginTop: 2,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
+              marginTop: 4,
+              lineHeight: 1.25,
             }}
           >
-            Função: {avatarMeta.jobTitle}
+            {avatarMeta.jobTitle}
           </div>
           {statusSubtext && (
-            <div style={{ fontSize: 11, color: '#a6957a', fontWeight: 700, marginTop: 3 }}>
+            <div
+              style={{
+                fontSize: tvScale ? 16.5 : 12.5,
+                color: statusSubtext.includes('✓') ? '#bbf7d0' : '#fca5a5',
+                fontWeight: 800,
+                marginTop: 6,
+              }}
+            >
               {statusSubtext}
             </div>
           )}
@@ -121,16 +141,28 @@ export const CrimeDossierCard: React.FC<CrimeDossierCardProps> = ({
       {(playerReports.length > 0 || player.isBot || !player.connected || onClick) && (
         <div className="dossier-footer">
           {playerReports.length > 0 ? (
-            <span className="dossier-tag red">
+            <span className="dossier-tag red" style={{ fontSize: tvScale ? 14.5 : 11.5 }}>
               📋 {playerReports.length} relatório{playerReports.length > 1 ? 's' : ''}
             </span>
           ) : onClick ? (
-            <span className="dossier-tag">📋 Abrir ficha / relatar</span>
+            <span className="dossier-tag" style={{ fontSize: tvScale ? 14.5 : 11.5 }}>
+              📋 Abrir ficha / relatar
+            </span>
           ) : (
-            <span className="dossier-tag">{avatarMeta.label}</span>
+            <span className="dossier-tag" style={{ fontSize: tvScale ? 14.5 : 11.5 }}>
+              {avatarMeta.label}
+            </span>
           )}
-          {player.isBot && <span className="dossier-tag">BOT</span>}
-          {!player.connected && <span className="dossier-tag red">OFFLINE</span>}
+          {player.isBot && (
+            <span className="dossier-tag" style={{ fontSize: tvScale ? 13.5 : 11 }}>
+              BOT
+            </span>
+          )}
+          {!player.connected && (
+            <span className="dossier-tag red" style={{ fontSize: tvScale ? 13.5 : 11 }}>
+              OFFLINE
+            </span>
+          )}
         </div>
       )}
     </div>

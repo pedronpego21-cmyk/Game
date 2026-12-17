@@ -22,7 +22,7 @@ export const CARD_ART_PATH: Record<CardType | 'verso', string> = {
   verso: '/cards/verso.png',
 };
 
-export const ItemIcon: React.FC<{ itemId: ItemId; size?: number }> = ({ itemId, size = 36 }) => {
+export const ItemIcon: React.FC<{ itemId: ItemId; size?: number }> = ({ itemId, size = 44 }) => {
   const def = ITEMS_CLIENT[itemId];
   return (
     <img
@@ -34,11 +34,11 @@ export const ItemIcon: React.FC<{ itemId: ItemId; size?: number }> = ({ itemId, 
       style={{
         width: size,
         height: size,
-        borderRadius: Math.max(6, Math.round(size * 0.18)),
+        borderRadius: Math.max(7, Math.round(size * 0.2)),
         objectFit: 'cover',
         flexShrink: 0,
-        border: '1px solid rgba(230, 213, 184, 0.35)',
-        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.5)',
+        border: '1.5px solid rgba(230, 213, 184, 0.45)',
+        boxShadow: '0 3px 10px rgba(0, 0, 0, 0.6)',
       }}
     />
   );
@@ -83,7 +83,7 @@ export const CardArtwork: React.FC<{
             color: '#221810',
             fontFamily: "'Special Elite', 'Courier Prime', monospace",
             fontWeight: 700,
-            fontSize: Math.max(8, Math.round(width * 0.095)),
+            fontSize: Math.max(10, Math.round(width * 0.1)),
             lineHeight: 1.05,
             pointerEvents: 'none',
           }}
@@ -104,7 +104,7 @@ export const MeetingTableScene: React.FC<{ title: string; maxHeight?: string }> 
       style={{
         position: 'relative',
         width: '100%',
-        maxWidth: 460,
+        maxWidth: 540,
         margin: '0 auto',
         borderRadius: 12,
         overflow: 'hidden',
