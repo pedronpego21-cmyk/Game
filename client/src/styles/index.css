@@ -571,6 +571,168 @@ button:disabled {
   transform: rotate(-2deg);
 }
 
+/* Crime Dossier Cards */
+.crime-dossier-card {
+  position: relative;
+  background: linear-gradient(165deg, #1b1413 0%, #100c0d 100%);
+  border: 1.5px solid #594336;
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.65), inset 0 0 18px rgba(230, 213, 184, 0.04);
+  transition: border-color 0.15s ease, transform 0.1s ease;
+}
+
+.crime-dossier-card:hover {
+  border-color: #e6d5b8;
+}
+
+.crime-dossier-card.dead {
+  opacity: 0.62;
+  border-color: #3f3f46;
+  background: #0b090a;
+}
+
+.crime-dossier-card.highlighted {
+  border-color: #ef4444;
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.35);
+}
+
+.dossier-header-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px dashed #523e32;
+  padding-bottom: 5px;
+}
+
+.dossier-code {
+  font-family: 'Courier Prime', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: #b8a68a;
+  letter-spacing: 1px;
+}
+
+.dossier-stamp {
+  font-family: 'Special Elite', monospace;
+  font-size: 10px;
+  letter-spacing: 1px;
+  padding: 1px 6px;
+  border: 1.5px solid #a6957a;
+  border-radius: 4px;
+  color: #e6d5b8;
+  transform: rotate(-1.5deg);
+}
+
+.dossier-stamp.dead {
+  border-color: #ef4444;
+  color: #ef4444;
+}
+
+.dossier-stamp.host {
+  border-color: #e6d5b8;
+  background: rgba(230, 213, 184, 0.14);
+  color: #f4e8d1;
+}
+
+.mugshot-frame {
+  padding: 4px;
+  border-radius: 8px;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(230, 213, 184, 0.12) 0px,
+      rgba(230, 213, 184, 0.12) 1px,
+      transparent 1px,
+      transparent 7px
+    ),
+    #0a0809;
+  border: 1.5px solid #6b5344;
+  flex-shrink: 0;
+}
+
+.dossier-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  border-top: 1px dashed #3d2e27;
+  padding-top: 6px;
+}
+
+.dossier-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(230, 213, 184, 0.1);
+  color: #d4c09b;
+}
+
+.dossier-tag.red {
+  background: rgba(220, 38, 38, 0.24);
+  color: #fecaca;
+  border: 1px solid rgba(239, 68, 68, 0.5);
+}
+
+/* Dossier Avatar Picker (2 columns for rich cards) */
+.avatar-dossier-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.avatar-dossier-opt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1.5px solid #3a2628;
+  background: #0d090a;
+  color: var(--beige);
+  cursor: pointer;
+  text-align: left;
+  font-family: 'Courier Prime', monospace;
+}
+
+.avatar-dossier-opt.selected {
+  border-color: #ef4444;
+  background: rgba(185, 28, 28, 0.22);
+  box-shadow: 0 0 14px rgba(220, 38, 38, 0.45);
+}
+
+.avatar-dossier-opt.locked {
+  opacity: 0.48;
+  cursor: not-allowed;
+  border-style: dashed;
+  border-color: #7f1d1d;
+}
+
+/* Floating Assassin Chat Trigger */
+.assassin-chat-fab {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 45;
+  padding: 11px 16px;
+  border-radius: 999px;
+  border: 2px solid #ef4444;
+  background: linear-gradient(180deg, #991b1b 0%, #450a0a 100%);
+  color: #fff5f5;
+  font-family: 'Special Elite', monospace;
+  font-weight: 700;
+  font-size: 14px;
+  box-shadow: 0 6px 22px rgba(220, 38, 38, 0.55);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 @media (max-width: 900px) {
   .tv-lobby-grid,
   .tv-map-grid {
@@ -582,5 +744,8 @@ button:disabled {
   .avatar-picker {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 5px;
+  }
+  .avatar-dossier-picker {
+    grid-template-columns: 1fr;
   }
 }

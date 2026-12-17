@@ -5,7 +5,8 @@
   "description": "Reunião da Firma - Project Assassin (TV + Celular)",
   "scripts": {
     "dev": "concurrently \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
-    "build": "npm --prefix client run build && npm --prefix server run build",
+    "install:all": "npm --prefix client install --include=dev && npm --prefix server install --include=dev",
+    "build": "npm --prefix client install --include=dev && npm --prefix server install --include=dev && npm --prefix client run build && npm --prefix server run build",
     "start": "npm --prefix server run start",
     "test": "npm --prefix server run test"
   },

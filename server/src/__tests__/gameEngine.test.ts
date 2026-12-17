@@ -1,5 +1,6 @@
 import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { AVATAR_LIST } from '../../../shared/types.js';
 import { GameRoom } from '../gameEngine.js';
 
 const activeRooms: GameRoom[] = [];
@@ -13,7 +14,8 @@ function createTestRoom(): GameRoom {
 function addPlayers(room: GameRoom, count: number): { id: string; token: string }[] {
   const res: { id: string; token: string }[] = [];
   for (let i = 0; i < count; i++) {
-    const joined = room.joinPlayer(`Jogador ${i + 1}`, 'avatar_1');
+    const av = AVATAR_LIST[i % AVATAR_LIST.length].id;
+    const joined = room.joinPlayer(`Jogador ${i + 1}`, av);
     assert.equal(joined.ok, true);
     if (joined.ok) {
       res.push({ id: joined.playerId, token: joined.playerToken });
@@ -35,7 +37,7 @@ describe('GameRoom - Reunião da Firma', () => {
     const failStart = room6.startGame(p5[0].id);
     assert.equal(failStart.ok, false);
 
-    const extra = room6.joinPlayer('Jogador 6', 'avatar_2');
+    const extra = room6.joinPlayer('Jogador 6', 'avatar_6');
     assert.equal(extra.ok, true);
     const okStart = room6.startGame(p5[0].id);
     assert.equal(okStart.ok, true);
@@ -238,5 +240,53 @@ describe('GameRoom - Reunião da Firma', () => {
     assert.equal(room.voteResult?.firedPlayerId, assassin.id);
     assert.equal(room.voteResult?.revealedRole, 'assassin');
     assert.equal(assassin.alive, false);
+  });
+
+  it('trava avatar escolhido no lobby, libera ao sair e registra relatórios e tempos mínimos de 30s', () => {
+    const room = createTestRoom();
+    const first = room.joinPlayer('Ana', 'avatar_4');
+    assert.equal(first.ok, true);
+    if (!first.ok) return;
+
+    // Outro jogador não pode escolher avatar_4 enquanto Ana está na sala
+    const dup = room.joinPlayer('Bia', 'avatar_4');
+    assert.equal(dup.ok, false);
+
+    // Bia escolhe avatar_5
+    const second = room.joinPlayer('Bia', 'avatar_5');
+    assert.equal(second.ok, true);
+    assert.equal(room.getLobbyMeta().takenAvatars.length, 2);
+
+    // Ana sai do lobby e avatar_4 fica livre novamente
+    assert.equal(room.leaveLobby(first.playerId).ok, true);
+    const retry = room.joinPlayer('Carlos', 'avatar_4');
+    assert.equal(retry.ok, true);
+
+    // Tempo mínimo 30s e presets 60/90+
+    room.updateRulesFromTv({ expedienteSeconds: 10, reuniaoSeconds: 90, votacaoSeconds: 60 });
+    assert.equal(room.rules.expedienteSeconds, 30);
+    assert.equal(room.rules.reuniaoSeconds, 90);
+    assert.equal(room.rules.votacaoSeconds, 60);
+
+    // Completa com bots (avatares únicos) usando o novo anfitrião (Bia) e inicia
+    if (!second.ok) return;
+    room.addBots(second.playerId, 6);
+    const uniqueAvatars = new Set(room.players.map((p) => p.avatar));
+    assert.equal(uniqueAvatars.size, 6);
+
+    room.startGame(second.playerId);
+    room.skipTrailer(second.playerId);
+    room.startRoundExpediente();
+
+    const target = room.players[2];
+    const repRes = room.addReport(second.playerId, target.id, 'suspeito', 'Saiu rápido da Diretoria');
+    assert.equal(repRes.ok, true);
+    assert.equal(room.getTvState().reports.length, 1);
+    assert.equal(room.getTvState().reports[0].targetName, target.name);
+
+    // Chat secreto dos assassinos funciona entre múltiplos assassinos ou solo
+    const assassin = room.players.find((p) => p.role === 'assassin')!;
+    assert.equal(room.sendAssassinChat(assassin.id, 'Foco na Sala de TI').ok, true);
+    assert.equal(room.getPlayerState(assassin.id)?.assassinChat.length, 1);
   });
 });

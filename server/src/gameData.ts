@@ -1,4 +1,5 @@
-import {
+import type {
+  AvatarId,
   CardDefinition,
   CardType,
   GameRules,
@@ -7,6 +8,19 @@ import {
   RoomDefinition,
   RoomId,
 } from '../../shared/types.js';
+
+export const AVATAR_IDS: AvatarId[] = [
+  'avatar_1',
+  'avatar_2',
+  'avatar_3',
+  'avatar_4',
+  'avatar_5',
+  'avatar_6',
+  'avatar_7',
+  'avatar_8',
+  'avatar_9',
+  'avatar_10',
+];
 
 export const DEFAULT_RULES: GameRules = {
   revealRoleOnVote: true,

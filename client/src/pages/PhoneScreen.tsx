@@ -1,10 +1,14 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
+import { BookOpen, FileText, Lock, MessageSquare, X } from 'lucide-react';
 import {
   AVATAR_LIST,
   AvatarId,
   CardInstance,
+  CaseReportTag,
   ItemId,
+  LobbyRoomMeta,
   PlayerGameState,
+  PublicPlayer,
   QuestTask,
   RoomId,
 } from '@shared/types';
@@ -18,10 +22,15 @@ import {
 } from '../data/catalog';
 import { clearPlayerToken, emitAck, getSocket, loadPlayerToken, savePlayerToken } from '../socket';
 import { AvatarBadge } from '../components/AvatarBadge';
+import { CrimeDossierCard, REPORT_TAG_META } from '../components/CrimeDossierCard';
 import { CardArtwork, ItemIcon } from '../components/GameAssets';
 import { OfficeMapSvg } from '../components/OfficeMapSvg';
 import { MinigameModal } from '../components/Minigames';
+import { TimeRulesEditor } from '../components/TimeRulesEditor';
+import { TutorialModal } from '../components/TutorialModal';
 import { soundFx } from '../audio/soundFx';
+
+const TUTORIAL_SEEN_KEY = 'rf_tutorial_seen_v1';
 
 interface PhoneScreenProps {
   initialRoomCode?: string;
@@ -32,17 +41,27 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
   const [roomCode, setRoomCode] = useState((initialRoomCode || '').toUpperCase());
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState<AvatarId>('avatar_1');
+  const [lobbyMeta, setLobbyMeta] = useState<LobbyRoomMeta | null>(null);
   const [playerState, setPlayerState] = useState<PlayerGameState | null>(null);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
+  const [showTutorial, setShowTutorial] = useState(false);
 
   // Expediente tabs & minigame
-  const [tab, setTab] = useState<'mapa' | 'mochila' | 'notas'>('mapa');
+  const [tab, setTab] = useState<'mapa' | 'mochila' | 'fichas'>('mapa');
   const [activeMinigameQuest, setActiveMinigameQuest] = useState<QuestTask | null>(null);
   const [notes, setNotes] = useState('');
 
+  // Dossiers & Reports modal
+  const [showDossierHub, setShowDossierHub] = useState(false);
+  const [selectedDossierId, setSelectedDossierId] = useState<string | null>(null);
+  const [reportTag, setReportTag] = useState<CaseReportTag>('suspeito');
+  const [reportText, setReportText] = useState('');
+
   // Assassin chat
   const [chatText, setChatText] = useState('');
+  const [showAssassinChat, setShowAssassinChat] = useState(false);
+  const [seenAssassinMsgs, setSeenAssassinMsgs] = useState(0);
 
   // Alibi form
   const [alibiRoom, setAlibiRoom] = useState<RoomId>('recepcao');
@@ -67,6 +86,25 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
   };
 
   useEffect(() => {
+    try {
+      if (!localStorage.getItem(TUTORIAL_SEEN_KEY)) {
+        setShowTutorial(true);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const closeTutorial = () => {
+    setShowTutorial(false);
+    try {
+      localStorage.setItem(TUTORIAL_SEEN_KEY, '1');
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
     const socket = getSocket();
     const onPlayerState = (st: PlayerGameState) => {
       setPlayerState(st);
@@ -75,8 +113,12 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
         setAlibiRoom(st.currentRoomId);
       }
     };
+    const onLobbyMeta = (meta: LobbyRoomMeta) => {
+      setLobbyMeta(meta);
+    };
 
     socket.on('player:state', onPlayerState);
+    socket.on('lobby:meta', onLobbyMeta);
 
     if (initialRoomCode) {
       const code = initialRoomCode.toUpperCase();
@@ -97,8 +139,45 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
 
     return () => {
       socket.off('player:state', onPlayerState);
+      socket.off('lobby:meta', onLobbyMeta);
     };
   }, [initialRoomCode]);
+
+  // Watch room lobby in real time before joining so taken avatars lock immediately
+  useEffect(() => {
+    if (playerState) return;
+    const clean = roomCode.trim().toUpperCase();
+    if (clean.length < 4) {
+      setLobbyMeta(null);
+      return;
+    }
+    emitAck<{ ok: boolean; meta?: LobbyRoomMeta }>('room:watchLobby', { roomCode: clean }).then(
+      (res) => {
+        if (res?.ok && res.meta) {
+          setLobbyMeta(res.meta);
+        } else {
+          setLobbyMeta(null);
+        }
+      }
+    );
+  }, [roomCode, playerState]);
+
+  // Auto-switch away from a newly locked avatar
+  useEffect(() => {
+    if (!lobbyMeta) return;
+    const takenSet = new Set(lobbyMeta.takenAvatars.map((t) => t.avatar));
+    if (takenSet.size < AVATAR_LIST.length && takenSet.has(avatar)) {
+      const nextFree = AVATAR_LIST.find((a) => !takenSet.has(a.id));
+      if (nextFree) setAvatar(nextFree.id);
+    }
+  }, [lobbyMeta, avatar]);
+
+  // Track unread assassin chat messages
+  useEffect(() => {
+    if (showAssassinChat && playerState) {
+      setSeenAssassinMsgs(playerState.assassinChat.length);
+    }
+  }, [showAssassinChat, playerState?.assassinChat.length]);
 
   useEffect(() => {
     const update = () => {
@@ -119,7 +198,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
     setError('');
     const code = roomCode.trim().toUpperCase();
     if (!code) {
-      setError('Digite o código da sala que aparece na TV.');
+      setError('Digite o cÃ³digo da sala que aparece na TV.');
       return;
     }
     const existingToken = loadPlayerToken(code) || undefined;
@@ -160,19 +239,34 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
 
   // ==================== NOT JOINED YET ====================
   if (!playerState) {
+    const takenMap = new Map<AvatarId, string>(
+      (lobbyMeta?.takenAvatars ?? []).map((t) => [t.avatar, t.playerName])
+    );
+    const allTenTaken = takenMap.size >= AVATAR_LIST.length;
+
     return (
       <div className="phone-shell">
         <div className="cartoon-box col-gap">
+          <div className="row-gap" style={{ justifyContent: 'space-between' }}>
+            <span className="pill">ðŸ“± DossiÃª Secreto</span>
+            <button
+              type="button"
+              className="btn-ghost"
+              style={{ padding: '5px 10px', fontSize: 12 }}
+              onClick={() => setShowTutorial(true)}
+            >
+              <BookOpen size={14} /> Como Jogar
+            </button>
+          </div>
           <div style={{ textAlign: 'center' }}>
-            <span className="pill">📱 Controle Secreto</span>
-            <h1 style={{ fontSize: 28, marginTop: 6 }}>Entrar na Firma</h1>
+            <h1 style={{ fontSize: 28 }}>Entrar na Firma</h1>
           </div>
 
           {error && <p className="error-inline">{error}</p>}
 
           <form onSubmit={handleJoin} className="col-gap">
             <label>
-              <strong>Código da Sala (na TV)</strong>
+              <strong>CÃ³digo da Sala (na TV)</strong>
               <input
                 className="input-field"
                 value={roomCode}
@@ -196,27 +290,59 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
             </label>
 
             <div>
-              <strong>Escolha seu Avatar</strong>
-              <div className="avatar-picker" style={{ marginTop: 6 }}>
-                {AVATAR_LIST.map((av) => (
-                  <button
-                    key={av.id}
-                    type="button"
-                    className={`avatar-opt ${avatar === av.id ? 'selected' : ''}`}
-                    onClick={() => setAvatar(av.id)}
-                  >
-                    <AvatarBadge avatar={av.id} size={42} />
-                    <span>{av.label}</span>
-                  </button>
-                ))}
+              <div className="row-gap" style={{ justifyContent: 'space-between' }}>
+                <strong>Escolha sua Ficha de Personagem</strong>
+                {lobbyMeta && (
+                  <span className="pill blue" style={{ fontSize: 11 }}>
+                    {lobbyMeta.playerCount}/16 na sala
+                  </span>
+                )}
+              </div>
+              <small style={{ display: 'block', marginTop: 2 }}>
+                Personagens escolhidos ficam travados para outros jogadores.
+              </small>
+              <div className="avatar-dossier-picker" style={{ marginTop: 8 }}>
+                {AVATAR_LIST.map((av) => {
+                  const takenBy = takenMap.get(av.id);
+                  const isLocked = Boolean(takenBy) && !allTenTaken;
+                  return (
+                    <button
+                      key={av.id}
+                      type="button"
+                      disabled={isLocked}
+                      className={`avatar-dossier-opt ${avatar === av.id ? 'selected' : ''} ${isLocked ? 'locked' : ''}`}
+                      onClick={() => setAvatar(av.id)}
+                    >
+                      <AvatarBadge avatar={av.id} size={42} alive={!isLocked} />
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontSize: 12, fontWeight: 800, color: '#f4e8d1' }}>
+                          {av.badgeCode} â€¢ {av.label}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: 10.5,
+                            color: isLocked ? '#fca5a5' : '#b8a68a',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {isLocked ? `ðŸ”’ Em uso (${takenBy})` : av.jobTitle}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             <button type="submit" className="btn-success" style={{ padding: 14, fontSize: 17 }}>
-              Bater o Ponto e Entrar ✓
+              Bater o Ponto e Entrar âœ“
             </button>
           </form>
         </div>
+
+        <TutorialModal open={showTutorial} onClose={closeTutorial} />
       </div>
     );
   }
@@ -235,7 +361,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
           <AvatarBadge avatar={playerState.self.avatar} size={40} alive={playerState.self.alive} />
           <div>
             <div style={{ fontWeight: 800, fontSize: 15 }}>
-              {playerState.self.name} {playerState.self.isHost && '👑'}
+              {playerState.self.name} {playerState.self.isHost && 'ðŸ‘‘'}
             </div>
             <div className="row-wrap" style={{ gap: 4 }}>
               <span className="pill" style={{ fontSize: 11, padding: '2px 7px' }}>
@@ -252,27 +378,49 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                     color: roleInfo.color,
                   }}
                 >
-                  {isGhost ? '👻 Fantasma' : roleInfo.title}
+                  {isGhost ? 'ðŸ‘» Fantasma' : roleInfo.title}
                 </span>
               )}
             </div>
           </div>
         </div>
 
-        {playerState.phaseEndsAt && (
-          <div className="pill dark" style={{ fontSize: 15 }}>
-            ⏱ {secondsLeft}s
-          </div>
-        )}
+        <div className="row-gap" style={{ gap: 6 }}>
+          {playerState.phase !== 'lobby' && playerState.phase !== 'trailer' && (
+            <button
+              type="button"
+              className="btn-ghost"
+              style={{ padding: '5px 8px', fontSize: 12 }}
+              onClick={() => setShowDossierHub(true)}
+              title="Fichas & RelatÃ³rios"
+            >
+              <FileText size={15} /> Fichas
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn-ghost"
+            style={{ padding: '5px 8px', fontSize: 12 }}
+            onClick={() => setShowTutorial(true)}
+            title="Como Jogar"
+          >
+            <BookOpen size={15} />
+          </button>
+          {playerState.phaseEndsAt && (
+            <div className="pill dark" style={{ fontSize: 14 }}>
+              â± {secondsLeft}s
+            </div>
+          )}
+        </div>
       </div>
 
       {toast && <div className="error-inline">{toast}</div>}
 
       {isGhost && playerState.phase !== 'fim' && (
         <div className="cartoon-box" style={{ background: '#171415', borderColor: '#52525b', padding: 10 }}>
-          <strong>👻 Você foi afastado(a) e virou Fantasma!</strong>
+          <strong>ðŸ‘» VocÃª foi afastado(a) e virou Fantasma!</strong>
           <div style={{ fontSize: 13, fontWeight: 700, color: '#b8a68a' }}>
-            Continue fazendo suas quests para ajudar os colegas, mas você não pode falar nem votar.
+            Continue fazendo suas quests para ajudar os colegas, mas vocÃª nÃ£o pode falar nem votar.
           </div>
         </div>
       )}
@@ -281,17 +429,32 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
       {playerState.phase === 'lobby' && (
         <div className="col-gap">
           <div className="cartoon-box col-gap" style={{ textAlign: 'center' }}>
-            <h2>Na Recepção ({playerState.players.length}/16)</h2>
+            <h2>Na RecepÃ§Ã£o ({playerState.players.length}/16)</h2>
             <p style={{ margin: 0, color: '#b8a68a', fontWeight: 700 }}>
               {playerState.self.isHost
-                ? 'Você é o Anfitrião! Ajuste as regras e inicie quando todos entrarem.'
-                : 'Aguardando o Anfitrião iniciar a partida...'}
+                ? 'VocÃª Ã© o AnfitriÃ£o! Ajuste os tempos e regras e inicie quando todos entrarem.'
+                : 'Aguardando o AnfitriÃ£o iniciar a partida...'}
             </p>
+            <button
+              type="button"
+              className="btn-ghost"
+              style={{ alignSelf: 'center', fontSize: 13 }}
+              onClick={async () => {
+                const res = await runAction('player:leaveLobby');
+                if (res?.ok) {
+                  clearPlayerToken(playerState.roomCode);
+                  setName(playerState.self.name);
+                  setPlayerState(null);
+                }
+              }}
+            >
+              <Lock size={14} /> Trocar Personagem / Sair do Lobby
+            </button>
           </div>
 
           {playerState.self.isHost && (
             <div className="cartoon-box col-gap">
-              <h3>⚙️ Regras do Anfitrião</h3>
+              <h3>âš™ï¸ Regras do AnfitriÃ£o</h3>
 
               <label className="row-gap" style={{ justifyContent: 'space-between' }}>
                 <span style={{ fontWeight: 700 }}>Revelar papel ao demitir</span>
@@ -313,34 +476,11 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                 />
               </label>
 
-              <div className="grid-2">
-                <label>
-                  <small style={{ fontWeight: 800 }}>Expediente (seg)</small>
-                  <input
-                    type="number"
-                    className="input-field"
-                    value={playerState.rules.expedienteSeconds}
-                    min={20}
-                    max={180}
-                    onChange={(e) =>
-                      runAction('host:rules', { expedienteSeconds: Number(e.target.value) })
-                    }
-                  />
-                </label>
-                <label>
-                  <small style={{ fontWeight: 800 }}>Reunião (seg)</small>
-                  <input
-                    type="number"
-                    className="input-field"
-                    value={playerState.rules.reuniaoSeconds}
-                    min={45}
-                    max={600}
-                    onChange={(e) =>
-                      runAction('host:rules', { reuniaoSeconds: Number(e.target.value) })
-                    }
-                  />
-                </label>
-              </div>
+              <TimeRulesEditor
+                compact
+                rules={playerState.rules}
+                onUpdate={(partial) => runAction('host:rules', partial)}
+              />
 
               <div className="row-gap">
                 <button
@@ -349,7 +489,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                   style={{ flex: 1 }}
                   onClick={() => runAction('host:addBots', { targetTotal: 6 })}
                 >
-                  🤖 Completar com Bots (6)
+                  ðŸ¤– Completar com Bots (6)
                 </button>
                 {playerState.players.some((p) => p.isBot) && (
                   <button
@@ -368,7 +508,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                 style={{ padding: 14, fontSize: 17 }}
                 onClick={() => runAction('host:start')}
               >
-                🚀 Iniciar Partida ({playerState.players.length}/6+ jogadores)
+                ðŸš€ Iniciar Partida ({playerState.players.length}/6+ jogadores)
               </button>
             </div>
           )}
@@ -378,10 +518,10 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
       {/* ==================== TRAILER ==================== */}
       {playerState.phase === 'trailer' && (
         <div className="cartoon-box dark col-gap" style={{ textAlign: 'center', padding: 28 }}>
-          <div style={{ fontSize: 44 }}>🎬📺</div>
+          <div style={{ fontSize: 44 }}>ðŸŽ¬ðŸ“º</div>
           <h2>OLHEM PARA A TV!</h2>
           <p style={{ color: '#b8a68a', fontWeight: 700, margin: 0 }}>
-            O trailer de abertura está passando no telão. Logo após, seu papel secreto será revelado aqui.
+            O trailer de abertura estÃ¡ passando no telÃ£o. Logo apÃ³s, seu papel secreto serÃ¡ revelado aqui.
           </p>
           {playerState.self.isHost && (
             <button
@@ -390,7 +530,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
               style={{ marginTop: 8 }}
               onClick={() => runAction('host:skipTrailer')}
             >
-              ⏭️ Pular Trailer
+              â­ï¸ Pular Trailer
             </button>
           )}
         </div>
@@ -403,14 +543,14 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
           style={{ background: roleInfo.bg, borderColor: roleInfo.color, textAlign: 'center' }}
         >
           <span className="pill dark" style={{ alignSelf: 'center' }}>
-            CONFIDENCIAL — NÃO MOSTRE A NINGUÉM
+            CONFIDENCIAL â€” NÃƒO MOSTRE A NINGUÃ‰M
           </span>
           <h2 style={{ fontSize: 32, color: roleInfo.color }}>{roleInfo.title}</h2>
           <strong>{roleInfo.subtitle}</strong>
           <p style={{ fontWeight: 700, lineHeight: 1.4 }}>{roleInfo.instructions}</p>
           {isAssassin && playerState.fellowAssassins.length > 0 && (
             <div className="cartoon-box" style={{ background: '#260b0e', borderColor: '#ef4444' }}>
-              <strong>🤝 Parceiro(a) Assassino(a):</strong>
+              <strong>ðŸ¤ Parceiro(a) Assassino(a):</strong>
               <div>{playerState.fellowAssassins.map((f) => f.name).join(', ')}</div>
             </div>
           )}
@@ -426,28 +566,28 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
               className={`tab-btn ${tab === 'mapa' ? 'active' : ''}`}
               onClick={() => setTab('mapa')}
             >
-              🗺️ Mapa & Quests
+              ðŸ—ºï¸ Mapa & Quests
             </button>
             <button
               type="button"
               className={`tab-btn ${tab === 'mochila' ? 'active' : ''}`}
               onClick={() => setTab('mochila')}
             >
-              🎒 Itens ({playerState.inventory.length}/3)
+              ðŸŽ’ Itens ({playerState.inventory.length}/3)
             </button>
             <button
               type="button"
-              className={`tab-btn ${tab === 'notas' ? 'active' : ''}`}
-              onClick={() => setTab('notas')}
+              className={`tab-btn ${tab === 'fichas' ? 'active' : ''}`}
+              onClick={() => setTab('fichas')}
             >
-              📝 Notas
+              ðŸ“‚ Fichas ({playerState.reports.length})
             </button>
           </div>
 
           {tab === 'mapa' && (
             <div className="col-gap">
               <div className="cartoon-box col-gap" style={{ padding: 10 }}>
-                <strong style={{ fontSize: 14 }}>Toque em um cômodo para entrar:</strong>
+                <strong style={{ fontSize: 14 }}>Toque em um cÃ´modo para entrar:</strong>
                 <OfficeMapSvg
                   compact
                   selectedRoomId={playerState.currentRoomId}
@@ -462,7 +602,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
               {currentRoom && (
                 <div className="cartoon-box col-gap">
                   <div className="row-gap" style={{ justifyContent: 'space-between' }}>
-                    <h3>📍 {currentRoom.name}</h3>
+                    <h3>ðŸ“ {currentRoom.name}</h3>
                     {playerState.playersInCurrentRoom.length > 0 && !isGhost && (
                       <span className="pill blue">
                         Aqui: {playerState.playersInCurrentRoom.map((p) => p.name).join(', ')}
@@ -482,13 +622,13 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                         <div className="row-gap" style={{ justifyContent: 'space-between' }}>
                           <div>
                             <strong>
-                              {q.isFake ? '🎭 Quest Falsa: ' : '✅ Quest: '}
+                              {q.isFake ? 'ðŸŽ­ Quest Falsa: ' : 'âœ… Quest: '}
                               {q.title}
                             </strong>
                             <div style={{ fontSize: 12.5, fontWeight: 700, color: '#b8a68a' }}>
                               {q.minigameTitle}
                               {q.requiredItem && !isAssassin && !isGhost
-                                ? ` • Exige: ${ITEMS_CLIENT[q.requiredItem].name}`
+                                ? ` â€¢ Exige: ${ITEMS_CLIENT[q.requiredItem].name}`
                                 : ''}
                             </div>
                           </div>
@@ -506,7 +646,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                   {/* Items to pick up in this room */}
                   {!isGhost && (
                     <div className="col-gap">
-                      <strong style={{ fontSize: 13 }}>Itens neste cômodo:</strong>
+                      <strong style={{ fontSize: 13 }}>Itens neste cÃ´modo:</strong>
                       <div className="row-wrap">
                         {[
                           ...currentRoom.pickupItems,
@@ -524,7 +664,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                               onClick={() => runAction('player:pickupItem', { itemId })}
                             >
                               <ItemIcon itemId={itemId} size={26} />
-                              <span>{has ? `✓ ${def.name}` : `+ ${def.name}`}</span>
+                              <span>{has ? `âœ“ ${def.name}` : `+ ${def.name}`}</span>
                             </button>
                           );
                         })}
@@ -537,7 +677,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
               {/* Active Quests Summary */}
               <div className="cartoon-box col-gap">
                 <strong>
-                  {isAssassin ? '🎭 Suas Quests Falsas (Fingimento)' : '📋 Suas Quests Ativas'}
+                  {isAssassin ? 'ðŸŽ­ Suas Quests Falsas (Fingimento)' : 'ðŸ“‹ Suas Quests Ativas'}
                 </strong>
                 {playerState.quests
                   .filter((q) => !q.completed)
@@ -557,7 +697,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                         <strong>{q.title}</strong>
                         <div style={{ fontSize: 12, color: '#b8a68a', fontWeight: 700 }}>
                           Sala: {ROOMS_CLIENT[q.roomId].name}
-                          {q.requiredItem ? ` • Item: ${ITEMS_CLIENT[q.requiredItem].name}` : ''}
+                          {q.requiredItem ? ` â€¢ Item: ${ITEMS_CLIENT[q.requiredItem].name}` : ''}
                         </div>
                       </div>
                       <button
@@ -566,7 +706,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                         style={{ fontSize: 12, padding: '6px 10px' }}
                         onClick={() => runAction('player:selectRoom', { roomId: q.roomId })}
                       >
-                        Ir lá
+                        Ir lÃ¡
                       </button>
                     </div>
                   ))}
@@ -575,7 +715,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
               {/* Doctor Protect */}
               {playerState.role === 'doctor' && !isGhost && (
                 <div className="cartoon-box col-gap" style={{ background: '#161310', borderColor: '#e6d5b8' }}>
-                  <h3>🩺 Proteção Médica da Rodada</h3>
+                  <h3>ðŸ©º ProteÃ§Ã£o MÃ©dica da Rodada</h3>
                   <div className="row-wrap">
                     {playerState.players
                       .filter((p) => p.alive)
@@ -592,9 +732,9 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                             className={selected ? 'btn-success' : 'btn-ghost'}
                             onClick={() => runAction('doctor:protect', { targetId: p.id })}
                           >
-                            {selected ? '🛡️ ' : ''}
+                            {selected ? 'ðŸ›¡ï¸ ' : ''}
                             {p.name}
-                            {p.id === playerState.selfId ? ' (Você)' : ''}
+                            {p.id === playerState.selfId ? ' (VocÃª)' : ''}
                           </button>
                         );
                       })}
@@ -610,8 +750,8 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                   onClick={() => runAction('player:readyExpediente')}
                 >
                   {playerState.self.readyForPhase
-                    ? '✓ Pronto! Aguardando colegas...'
-                    : '✓ Terminei minhas ações no Expediente'}
+                    ? 'âœ“ Pronto! Aguardando colegas...'
+                    : 'âœ“ Terminei minhas aÃ§Ãµes no Expediente'}
                 </button>
               )}
             </div>
@@ -620,10 +760,10 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
           {tab === 'mochila' && (
             <div className="col-gap">
               <div className="cartoon-box col-gap">
-                <h3>🎒 Seu Inventário ({playerState.inventory.length}/3)</h3>
+                <h3>ðŸŽ’ Seu InventÃ¡rio ({playerState.inventory.length}/3)</h3>
                 {playerState.inventory.length === 0 ? (
                   <p style={{ color: '#a6957a', fontWeight: 700, margin: 0 }}>
-                    Mochila vazia. Entre nos cômodos para pegar chaves e itens.
+                    Mochila vazia. Entre nos cÃ´modos para pegar chaves e itens.
                   </p>
                 ) : (
                   playerState.inventory.map((id) => {
@@ -668,14 +808,14 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
               {/* Assassin secret powers */}
               {isAssassin && !isGhost && (
                 <div className="cartoon-box col-gap" style={{ background: '#1d0b0d', borderColor: '#dc2626' }}>
-                  <h3>🔪 Recursos do Assassino</h3>
+                  <h3>ðŸ”ª Recursos do Assassino</h3>
                   {playerState.inventory.includes('disjuntor') && !playerState.disjuntorUsed && (
                     <button
                       type="button"
                       className="btn-danger"
                       onClick={() => runAction('assassin:useDisjuntor')}
                     >
-                      ⚡ Acionar Disjuntor (Apagar Luzes & Anular Testemunhas)
+                      âš¡ Acionar Disjuntor (Apagar Luzes & Anular Testemunhas)
                     </button>
                   )}
 
@@ -687,13 +827,13 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                         onClick={() => runAction('assassin:toggleClonedBadge')}
                       >
                         {playerState.clonedBadgeArmed
-                          ? '✓ Crachá Clonado ARMADO (falsifica próxima verificação)'
-                          : '🪪 Armar Crachá Clonado'}
+                          ? 'âœ“ CrachÃ¡ Clonado ARMADO (falsifica prÃ³xima verificaÃ§Ã£o)'
+                          : 'ðŸªª Armar CrachÃ¡ Clonado'}
                       </button>
                     )}
 
                   <div>
-                    <strong style={{ fontSize: 13 }}>🎭 Blefe de Itens (o que você diz ter):</strong>
+                    <strong style={{ fontSize: 13 }}>ðŸŽ­ Blefe de Itens (o que vocÃª diz ter):</strong>
                     <div className="row-wrap" style={{ marginTop: 6 }}>
                       {NORMAL_ITEMS_CLIENT.map((itemId) => {
                         const active = playerState.bluffDeclaredItems.includes(itemId);
@@ -720,7 +860,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
 
                   {playerState.fellowAssassins.length > 0 && (
                     <div className="col-gap" style={{ marginTop: 6 }}>
-                      <strong style={{ fontSize: 13 }}>💬 Chat Secreto dos Assassinos</strong>
+                      <strong style={{ fontSize: 13 }}>ðŸ’¬ Chat Secreto dos Assassinos</strong>
                       <div
                         style={{
                           maxHeight: 130,
@@ -777,16 +917,39 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
             </div>
           )}
 
-          {tab === 'notas' && (
-            <div className="cartoon-box col-gap">
-              <h3>📝 Bloco de Anotações</h3>
-              <textarea
-                className="input-field"
-                rows={8}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Anote suspeitos, álibis e contradições..."
-              />
+          {tab === 'fichas' && (
+            <div className="col-gap">
+              <div className="cartoon-box col-gap">
+                <h3>ðŸ“‚ Fichas Criminais da Firma</h3>
+                <small>Toque em qualquer ficha para ver detalhes e escrever relatÃ³rios.</small>
+                <div className="col-gap">
+                  {playerState.players.map((p) => (
+                    <CrimeDossierCard
+                      key={p.id}
+                      player={p}
+                      compact
+                      revealedRole={
+                        p.id === playerState.selfId
+                          ? playerState.role
+                          : playerState.revealedRoles?.[p.id] ?? null
+                      }
+                      reports={playerState.reports}
+                      onClick={() => setSelectedDossierId(p.id)}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="cartoon-box col-gap">
+                <h3>ðŸ“ AnotaÃ§Ãµes Secretas (SÃ³ vocÃª vÃª)</h3>
+                <textarea
+                  className="input-field"
+                  rows={4}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Anote suspeitos, Ã¡libis e contradiÃ§Ãµes..."
+                />
+              </div>
             </div>
           )}
         </div>
@@ -797,13 +960,13 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
         <div className="cartoon-box col-gap" style={{ textAlign: 'center' }}>
           {isAssassin && !isGhost ? (
             <>
-              <h2 style={{ color: '#ef4444' }}>🔪 Hora do Ataque</h2>
+              <h2 style={{ color: '#ef4444' }}>ðŸ”ª Hora do Ataque</h2>
               {playerState.attackUsedThisRound ? (
                 <p style={{ fontWeight: 700 }}>
-                  ✓ Ataque desta rodada já foi confirmado! Aguarde o Plantão.
+                  âœ“ Ataque desta rodada jÃ¡ foi confirmado! Aguarde o PlantÃ£o.
                 </p>
               ) : !playerState.currentRoomId ? (
-                <p style={{ fontWeight: 700 }}>Você não escolheu um cômodo nesta rodada.</p>
+                <p style={{ fontWeight: 700 }}>VocÃª nÃ£o escolheu um cÃ´modo nesta rodada.</p>
               ) : (
                 <>
                   <p style={{ fontWeight: 700 }}>
@@ -813,7 +976,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                     (p) => !playerState.fellowAssassins.some((f) => f.id === p.id)
                   ).length === 0 ? (
                     <p style={{ color: '#a6957a', fontWeight: 700 }}>
-                      Ninguém vulnerável nesse cômodo agora.
+                      NinguÃ©m vulnerÃ¡vel nesse cÃ´modo agora.
                     </p>
                   ) : (
                     <div className="col-gap">
@@ -826,7 +989,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                             className="btn-danger"
                             onClick={() => runAction('assassin:attack', { targetId: p.id })}
                           >
-                            🔪 Eliminar {p.name}
+                            ðŸ”ª Eliminar {p.name}
                           </button>
                         ))}
                     </div>
@@ -836,22 +999,22 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
             </>
           ) : (
             <>
-              <div style={{ fontSize: 44 }}>🌙</div>
+              <div style={{ fontSize: 44 }}>ðŸŒ™</div>
               <h2>Fim do Expediente</h2>
               <p style={{ color: '#b8a68a', fontWeight: 700 }}>
-                Olhe apenas para sua tela até o Plantão de Notícias começar...
+                Olhe apenas para sua tela atÃ© o PlantÃ£o de NotÃ­cias comeÃ§ar...
               </p>
             </>
           )}
         </div>
       )}
 
-      {/* ==================== PLANTÃO ==================== */}
+      {/* ==================== PLANTÃƒO ==================== */}
       {playerState.phase === 'plantao' && (
         <div className="col-gap">
           {playerState.plantao && (
             <div className="cartoon-box col-gap">
-              <span className="pill red">📺 PLANTÃO DA FIRMA</span>
+              <span className="pill red">ðŸ“º PLANTÃƒO DA FIRMA</span>
               <h2>{playerState.plantao.headline}</h2>
               <p style={{ margin: 0, fontWeight: 700, color: '#b8a68a' }}>
                 {playerState.plantao.subheadline}
@@ -861,9 +1024,9 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
 
           {playerState.witnessClue && (
             <div className="cartoon-box col-gap" style={{ background: '#261d12', borderColor: '#e6d5b8' }}>
-              <h3>🕵️ PISTA DE TESTEMUNHA (SECRETA)</h3>
+              <h3>ðŸ•µï¸ PISTA DE TESTEMUNHA (SECRETA)</h3>
               <p style={{ margin: 0, fontWeight: 700 }}>
-                Você estava em <strong>{ROOMS_CLIENT[playerState.witnessClue.roomId].name}</strong> na hora do ataque! Um destes dois colegas é o assassino:
+                VocÃª estava em <strong>{ROOMS_CLIENT[playerState.witnessClue.roomId].name}</strong> na hora do ataque! Um destes dois colegas Ã© o assassino:
               </p>
               <div className="grid-2">
                 {playerState.witnessClue.suspects.map((s) => (
@@ -885,12 +1048,12 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
       {/* ==================== ALIBI ==================== */}
       {playerState.phase === 'alibi' && (
         <div className="cartoon-box col-gap">
-          <h3>📝 Seu Álibi para a TV</h3>
+          <h3>ðŸ“ Seu Ãlibi para a TV</h3>
           {isGhost ? (
-            <p style={{ fontWeight: 700, color: '#a6957a' }}>Fantasmas não declaram álibi.</p>
+            <p style={{ fontWeight: 700, color: '#a6957a' }}>Fantasmas nÃ£o declaram Ã¡libi.</p>
           ) : playerState.self.hasSubmittedAlibi ? (
             <p style={{ fontWeight: 800, color: '#e6d5b8' }}>
-              ✓ Álibi enviado! Aguardando os colegas...
+              âœ“ Ãlibi enviado! Aguardando os colegas...
             </p>
           ) : (
             <form
@@ -904,7 +1067,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
               }}
             >
               <label>
-                <strong>Onde você diz que estava?</strong>
+                <strong>Onde vocÃª diz que estava?</strong>
                 <select
                   className="select-field"
                   value={alibiRoom}
@@ -931,20 +1094,20 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
               </label>
 
               <button type="submit" className="btn-primary">
-                Publicar Álibi no Telão
+                Publicar Ãlibi no TelÃ£o
               </button>
             </form>
           )}
         </div>
       )}
 
-      {/* ==================== REUNIÃO ==================== */}
+      {/* ==================== REUNIÃƒO ==================== */}
       {playerState.phase === 'reuniao' && (
         <div className="col-gap">
           {/* Hand of Cards */}
           {!isGhost && (
             <div className="cartoon-box col-gap">
-              <h3>🃏 Suas Cartas ({playerState.cards.length}/2)</h3>
+              <h3>ðŸƒ Suas Cartas ({playerState.cards.length}/2)</h3>
               {playerState.cards.length === 0 ? (
                 <p style={{ color: '#a6957a', fontWeight: 700, margin: 0 }}>
                   Sem cartas no momento (ganha 1 a cada 2 rodadas).
@@ -989,11 +1152,11 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
           {/* Private Verification Results */}
           {playerState.verifyResults.length > 0 && (
             <div className="cartoon-box col-gap" style={{ background: '#191311', borderColor: '#e6d5b8' }}>
-              <h3>🔎 Verificações Sigilosas (Só você vê)</h3>
+              <h3>ðŸ”Ž VerificaÃ§Ãµes Sigilosas (SÃ³ vocÃª vÃª)</h3>
               {playerState.verifyResults.map((vr, i) => (
                 <div key={`${vr.cardId}_${i}`} style={{ fontSize: 14, fontWeight: 700 }}>
-                  • <strong>{vr.targetName}</strong>{' '}
-                  {vr.hasItem ? '✅ TEM' : '❌ NÃO TEM'}{' '}
+                  â€¢ <strong>{vr.targetName}</strong>{' '}
+                  {vr.hasItem ? 'âœ… TEM' : 'âŒ NÃƒO TEM'}{' '}
                   <strong>{ITEMS_CLIENT[vr.itemId].name}</strong>
                   <div style={{ fontSize: 12, color: '#b8a68a' }}>
                     Objetos vistos na pasta:{' '}
@@ -1025,8 +1188,8 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                 onClick={() => runAction('player:toggleEndMeeting')}
               >
                 {playerState.self.wantsEndMeeting
-                  ? '✓ Votou para Encerrar Reunião'
-                  : '⏭️ Votar para Encerrar Reunião'}
+                  ? 'âœ“ Votou para Encerrar ReuniÃ£o'
+                  : 'â­ï¸ Votar para Encerrar ReuniÃ£o'}
               </button>
 
               {playerState.self.isHost && (
@@ -1036,7 +1199,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                   disabled={playerState.meetingExtensionsUsed >= playerState.maxMeetingExtensions}
                   onClick={() => runAction('host:extendMeeting')}
                 >
-                  ⏱️ +2 min na Reunião ({playerState.meetingExtensionsUsed}/
+                  â±ï¸ +2 min na ReuniÃ£o ({playerState.meetingExtensionsUsed}/
                   {playerState.maxMeetingExtensions})
                 </button>
               )}
@@ -1044,19 +1207,26 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
           )}
 
           <div className="cartoon-box col-gap">
-            <strong>📝 Anotações Rápidas</strong>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setShowDossierHub(true)}
+            >
+              <FileText size={16} /> Abrir Fichas Criminais & Escrever RelatÃ³rios ({playerState.reports.length})
+            </button>
+            <strong>ðŸ“ AnotaÃ§Ãµes Secretas RÃ¡pidas</strong>
             <textarea
               className="input-field"
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Anotações da discussão..."
+              placeholder="AnotaÃ§Ãµes da discussÃ£o (sÃ³ vocÃª vÃª)..."
             />
           </div>
         </div>
       )}
 
-      {/* ==================== VOTAÇÃO ==================== */}
+      {/* ==================== VOTAÃ‡ÃƒO ==================== */}
       {playerState.phase === 'votacao' && (
         <div className="cartoon-box col-gap">
           {playerState.voteResult ? (
@@ -1070,15 +1240,15 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
             </div>
           ) : isGhost ? (
             <p style={{ fontWeight: 700, color: '#a6957a', textAlign: 'center' }}>
-              👻 Fantasmas não votam. Acompanhe na TV!
+              ðŸ‘» Fantasmas nÃ£o votam. Acompanhe na TV!
             </p>
           ) : playerState.myVote ? (
             <p style={{ fontWeight: 800, color: '#e6d5b8', textAlign: 'center' }}>
-              ✓ Seu voto foi registrado no RH! Aguardando os demais...
+              âœ“ Seu voto foi registrado no RH! Aguardando os demais...
             </p>
           ) : (
             <>
-              <h3>🗳️ Quem deve ser demitido(a)?</h3>
+              <h3>ðŸ—³ï¸ Quem deve ser demitido(a)?</h3>
               <div className="col-gap">
                 {playerState.players
                   .filter((p) => p.alive)
@@ -1099,7 +1269,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                   className="btn-secondary"
                   onClick={() => runAction('player:vote', { targetId: 'skip' })}
                 >
-                  ⏭️ Pular Voto
+                  â­ï¸ Pular Voto
                 </button>
               </div>
             </>
@@ -1112,8 +1282,8 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
         <div className="cartoon-box col-gap" style={{ textAlign: 'center' }}>
           <h2>
             {playerState.winner === 'employees'
-              ? '🏆 Vitória dos Funcionários!'
-              : '🔪 Vitória dos Assassinos!'}
+              ? 'ðŸ† VitÃ³ria dos FuncionÃ¡rios!'
+              : 'ðŸ”ª VitÃ³ria dos Assassinos!'}
           </h2>
           <p style={{ fontWeight: 700 }}>{playerState.winReason}</p>
           {playerState.self.isHost && (
@@ -1123,7 +1293,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
               style={{ padding: 14, fontSize: 17 }}
               onClick={() => runAction('host:playAgain')}
             >
-              🔄 Jogar de Novo
+              ðŸ”„ Jogar de Novo
             </button>
           )}
         </div>
@@ -1147,7 +1317,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
         <div className="modal-backdrop">
           <div className="modal-card cartoon-box col-gap">
             <div className="modal-header">
-              <h3>🃏 {CARDS_CLIENT[playingCard.type].name}</h3>
+              <h3>ðŸƒ {CARDS_CLIENT[playingCard.type].name}</h3>
               <button type="button" className="btn-ghost" onClick={() => setPlayingCard(null)}>
                 Cancelar
               </button>
@@ -1180,7 +1350,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
 
             {playingCard.type === 'em_branco' && (
               <label>
-                <strong>Sua pergunta (aparecerá na TV):</strong>
+                <strong>Sua pergunta (aparecerÃ¡ na TV):</strong>
                 <input
                   className="input-field"
                   value={cardQuestion}
@@ -1212,7 +1382,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
 
             {playingCard.type === 'camera_seguranca' && (
               <label>
-                <strong>Cômodo da câmera:</strong>
+                <strong>CÃ´modo da cÃ¢mera:</strong>
                 <select
                   className="select-field"
                   value={cardTargetRoom}
@@ -1245,11 +1415,311 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                 }
               }}
             >
-              Confirmar Carta ✓
+              Confirmar Carta âœ“
             </button>
           </div>
         </div>
       )}
+      {/* Floating Assassin Chat Button (visible in all active match phases for assassins) */}
+      {isAssassin &&
+        playerState.phase !== 'lobby' &&
+        playerState.phase !== 'trailer' &&
+        playerState.phase !== 'roles' &&
+        playerState.phase !== 'fim' && (
+          <button
+            type="button"
+            className="assassin-chat-fab"
+            onClick={() => setShowAssassinChat(true)}
+          >
+            <MessageSquare size={17} />
+            <span>Chat Assassinos</span>
+            {playerState.assassinChat.length > seenAssassinMsgs && (
+              <span
+                className="pill"
+                style={{
+                  background: '#fde047',
+                  color: '#120c0d',
+                  borderColor: '#120c0d',
+                  padding: '1px 6px',
+                  fontSize: 11,
+                }}
+              >
+                +{playerState.assassinChat.length - seenAssassinMsgs}
+              </span>
+            )}
+          </button>
+        )}
+
+      {/* ==================== ASSASSIN CHAT MODAL ==================== */}
+      {showAssassinChat && isAssassin && (
+        <div className="modal-backdrop">
+          <div className="modal-card cartoon-box dark col-gap" style={{ borderColor: '#ef4444' }}>
+            <div className="modal-header">
+              <h3 style={{ color: '#fecaca' }}>ðŸ”ª Chat Secreto dos Assassinos</h3>
+              <button type="button" className="btn-ghost" onClick={() => setShowAssassinChat(false)}>
+                <X size={16} /> Fechar
+              </button>
+            </div>
+            <div className="dossier-card" style={{ fontSize: 12.5, padding: '8px 10px' }}>
+              {playerState.fellowAssassins.length > 0 ? (
+                <span>
+                  ðŸ¤ Parceiro(s):{' '}
+                  <strong>
+                    {playerState.fellowAssassins
+                      .map((f) => `${f.name}${f.alive ? '' : ' (Demitido)'}`)
+                      .join(', ')}
+                  </strong>
+                </span>
+              ) : (
+                <span>
+                  Canal sigiloso (apenas vocÃª tem acesso neste jogo â€” Ãºtil para planos e registros).
+                </span>
+              )}
+            </div>
+            <div
+              style={{
+                maxHeight: 220,
+                minHeight: 120,
+                overflowY: 'auto',
+                background: '#090708',
+                border: '1.5px solid #522529',
+                borderRadius: 8,
+                padding: 10,
+              }}
+              className="col-gap"
+            >
+              {playerState.assassinChat.length === 0 ? (
+                <small>Nenhuma mensagem secreta ainda. Combinem a estratÃ©gia!</small>
+              ) : (
+                playerState.assassinChat.map((m) => (
+                  <div
+                    key={m.id}
+                    style={{
+                      fontSize: 13.5,
+                      background: m.senderId === playerState.selfId ? 'rgba(185, 28, 28, 0.22)' : '#171112',
+                      padding: '6px 9px',
+                      borderRadius: 8,
+                    }}
+                  >
+                    <strong style={{ color: '#fca5a5' }}>{m.senderName}:</strong>{' '}
+                    <span>{m.text}</span>
+                  </div>
+                ))
+              )}
+            </div>
+            <form
+              className="row-gap"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!chatText.trim()) return;
+                runAction('assassin:chat', { text: chatText });
+                setChatText('');
+              }}
+            >
+              <input
+                className="input-field"
+                value={chatText}
+                onChange={(e) => setChatText(e.target.value)}
+                placeholder="Digite mensagem secreta..."
+                maxLength={140}
+              />
+              <button type="submit" className="btn-danger">
+                Enviar
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== DOSSIER HUB MODAL ==================== */}
+      {showDossierHub && (
+        <div className="modal-backdrop">
+          <div className="modal-card cartoon-box dark col-gap">
+            <div className="modal-header">
+              <h3>ðŸ“‚ Fichas Criminais da Firma</h3>
+              <button type="button" className="btn-ghost" onClick={() => setShowDossierHub(false)}>
+                <X size={16} /> Fechar
+              </button>
+            </div>
+            <small>Toque em qualquer ficha para ver o dossiÃª completo e escrever um relatÃ³rio.</small>
+            <div className="col-gap">
+              {playerState.players.map((p) => (
+                <CrimeDossierCard
+                  key={p.id}
+                  player={p}
+                  compact
+                  revealedRole={
+                    p.id === playerState.selfId
+                      ? playerState.role
+                      : playerState.revealedRoles?.[p.id] ?? null
+                  }
+                  reports={playerState.reports}
+                  onClick={() => {
+                    setShowDossierHub(false);
+                    setSelectedDossierId(p.id);
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== SINGLE DOSSIER & REPORT MODAL ==================== */}
+      {selectedDossierId && (
+        <DossierDetailModal
+          playerState={playerState}
+          targetPlayer={playerState.players.find((p) => p.id === selectedDossierId) ?? null}
+          reportTag={reportTag}
+          setReportTag={setReportTag}
+          reportText={reportText}
+          setReportText={setReportText}
+          onClose={() => setSelectedDossierId(null)}
+          onSubmitReport={async (targetId, tag, text) => {
+            const res = await runAction('player:addReport', { targetId, tag, text });
+            if (res?.ok) {
+              setReportText('');
+              soundFx.success();
+            }
+          }}
+        />
+      )}
+
+      <TutorialModal open={showTutorial} onClose={closeTutorial} />
+    </div>
+  );
+};
+
+const DossierDetailModal: React.FC<{
+  playerState: PlayerGameState;
+  targetPlayer: PublicPlayer | null;
+  reportTag: CaseReportTag;
+  setReportTag: (t: CaseReportTag) => void;
+  reportText: string;
+  setReportText: (v: string) => void;
+  onClose: () => void;
+  onSubmitReport: (targetId: string, tag: CaseReportTag, text: string) => Promise<void>;
+}> = ({
+  playerState,
+  targetPlayer,
+  reportTag,
+  setReportTag,
+  reportText,
+  setReportText,
+  onClose,
+  onSubmitReport,
+}) => {
+  if (!targetPlayer) return null;
+
+  const av = AVATAR_LIST.find((a) => a.id === targetPlayer.avatar) ?? AVATAR_LIST[0];
+  const targetAlibi = playerState.alibis.find((a) => a.playerId === targetPlayer.id);
+  const targetReports = playerState.reports.filter((r) => r.targetId === targetPlayer.id);
+  const revealedRole =
+    targetPlayer.id === playerState.selfId
+      ? playerState.role
+      : playerState.revealedRoles?.[targetPlayer.id] ?? null;
+
+  return (
+    <div className="modal-backdrop">
+      <div className="modal-card cartoon-box dark col-gap" style={{ borderColor: '#e6d5b8' }}>
+        <div className="modal-header">
+          <h3>ðŸ“‹ Ficha Criminal â€¢ {av.badgeCode}</h3>
+          <button type="button" className="btn-ghost" onClick={onClose}>
+            <X size={16} /> Fechar
+          </button>
+        </div>
+
+        <CrimeDossierCard
+          player={targetPlayer}
+          revealedRole={revealedRole}
+          reports={playerState.reports}
+          statusSubtext={
+            targetAlibi
+              ? `Ãšltimo Ã¡libi: ${ROOMS_CLIENT[targetAlibi.roomId].name} â€” â€œ${targetAlibi.actionText}â€`
+              : targetPlayer.alive
+              ? 'Status: Em investigaÃ§Ã£o'
+              : 'Status: Afastado / Demitido'
+          }
+        />
+
+        <div className="col-gap">
+          <strong style={{ fontSize: 13.5 }}>ðŸ“ RelatÃ³rios sobre {targetPlayer.name} ({targetReports.length})</strong>
+          {targetReports.length === 0 ? (
+            <div className="dossier-card">
+              <small>Nenhum relatÃ³rio registrado sobre este suspeito ainda.</small>
+            </div>
+          ) : (
+            <div className="col-gap" style={{ maxHeight: 165, overflowY: 'auto' }}>
+              {targetReports.map((r) => {
+                const tagMeta = REPORT_TAG_META[r.tag];
+                return (
+                  <div key={r.id} className="dossier-card" style={{ padding: '7px 10px' }}>
+                    <div className="row-gap" style={{ justifyContent: 'space-between' }}>
+                      <span
+                        className="pill"
+                        style={{
+                          background: tagMeta.bg,
+                          color: tagMeta.color,
+                          borderColor: tagMeta.color,
+                          fontSize: 11,
+                          padding: '1px 6px',
+                        }}
+                      >
+                        {tagMeta.icon} {tagMeta.label}
+                      </span>
+                      <small>
+                        por {r.authorName} (R{r.round})
+                      </small>
+                    </div>
+                    <div style={{ fontSize: 13, marginTop: 4 }}>{r.text}</div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {playerState.self.alive && (
+          <form
+            className="col-gap"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!reportText.trim()) return;
+              await onSubmitReport(targetPlayer.id, reportTag, reportText);
+            }}
+          >
+            <strong style={{ fontSize: 13.5 }}>âœï¸ Escrever Novo RelatÃ³rio (vai para o DossiÃª da TV)</strong>
+            <div className="row-wrap" style={{ gap: 6 }}>
+              {(Object.keys(REPORT_TAG_META) as CaseReportTag[]).map((k) => {
+                const tm = REPORT_TAG_META[k];
+                const active = reportTag === k;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    className={active ? 'btn-primary' : 'btn-ghost'}
+                    style={{ padding: '4px 8px', fontSize: 11.5 }}
+                    onClick={() => setReportTag(k)}
+                  >
+                    {tm.icon} {tm.label}
+                  </button>
+                );
+              })}
+            </div>
+            <textarea
+              className="input-field"
+              rows={2}
+              value={reportText}
+              onChange={(e) => setReportText(e.target.value)}
+              maxLength={160}
+              placeholder={`Ex: Vi ${targetPlayer.name} saindo da Sala de TI antes do blackout...`}
+            />
+            <button type="submit" className="btn-secondary">
+              Registrar RelatÃ³rio Oficial âœ“
+            </button>
+          </form>
+        )}
+      </div>
     </div>
   );
 };
@@ -1265,14 +1735,14 @@ const DetectiveBox: React.FC<{
 
   return (
     <div className="cartoon-box col-gap" style={{ background: '#171410', borderColor: '#e6d5b8' }}>
-      <h3>🔍 Interrogatório do Detetive (1x por partida)</h3>
+      <h3>ðŸ” InterrogatÃ³rio do Detetive (1x por partida)</h3>
       {playerState.interrogationResult ? (
         <div style={{ fontSize: 14, fontWeight: 700 }}>
           <div>
             Alvo: <strong>{playerState.interrogationResult.targetName}</strong>
           </div>
           <div style={{ marginTop: 6 }}>
-            Inventário REAL (sem disfarce):
+            InventÃ¡rio REAL (sem disfarce):
             {playerState.interrogationResult.realInventory.length === 0 ? (
               ' Vazio'
             ) : (
@@ -1288,7 +1758,7 @@ const DetectiveBox: React.FC<{
           </div>
         </div>
       ) : playerState.detectiveUsed ? (
-        <p style={{ margin: 0, fontWeight: 700 }}>Você já utilizou o interrogatório.</p>
+        <p style={{ margin: 0, fontWeight: 700 }}>VocÃª jÃ¡ utilizou o interrogatÃ³rio.</p>
       ) : (
         <div className="row-gap">
           <select

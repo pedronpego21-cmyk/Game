@@ -6,7 +6,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import cors from 'cors';
 import { Server, Socket } from 'socket.io';
-import { AvatarId, GameRules, ItemId, RoomId } from '../../shared/types.js';
+import { AvatarId, CaseReportTag, GameRules, ItemId, RoomId } from '../../shared/types.js';
 import { GameRoom } from './gameEngine.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -56,7 +56,7 @@ const io = new Server(server, {
 const rooms = new Map<string, GameRoom>();
 const socketMeta = new Map<
   string,
-  { roomCode: string; kind: 'tv' | 'player'; playerId?: string }
+  { roomCode: string; kind: 'tv' | 'player' | 'watcher'; playerId?: string }
 >();
 
 const clientDistCandidates = [
@@ -82,6 +82,7 @@ function broadcastRoomState(roomCode: string): void {
   if (!room) return;
 
   const tvState = room.getTvState();
+  const lobbyMeta = room.getLobbyMeta();
   for (const [socketId, meta] of socketMeta.entries()) {
     if (meta.roomCode !== roomCode) continue;
     const sock = io.sockets.sockets.get(socketId);
@@ -89,6 +90,8 @@ function broadcastRoomState(roomCode: string): void {
 
     if (meta.kind === 'tv') {
       sock.emit('tv:state', tvState);
+    } else if (meta.kind === 'watcher') {
+      sock.emit('lobby:meta', lobbyMeta);
     } else if (meta.kind === 'player' && meta.playerId) {
       const pState = room.getPlayerState(meta.playerId);
       if (pState) {
@@ -117,7 +120,7 @@ app.get('/api/rooms/:code', (req, res) => {
     res.status(404).json({ error: 'Sala não encontrada.' });
     return;
   }
-  res.json({ roomCode: room.roomCode, phase: room.phase, playerCount: room.players.length });
+  res.json(room.getLobbyMeta());
 });
 
 io.on('connection', (socket: Socket) => {
@@ -142,6 +145,22 @@ io.on('connection', (socket: Socket) => {
     const state = room.getTvState();
     socket.emit('tv:state', state);
     ack?.({ ok: true, roomCode: room.roomCode, state });
+  });
+
+  socket.on('room:watchLobby', (payload: { roomCode?: string }, ack?: (res: any) => void) => {
+    const code = payload?.roomCode?.trim().toUpperCase();
+    const room = code ? rooms.get(code) : undefined;
+    if (!room) {
+      ack?.({ ok: false, error: 'Sala não encontrada.' });
+      return;
+    }
+    const existing = socketMeta.get(socket.id);
+    if (!existing || existing.kind === 'watcher') {
+      socketMeta.set(socket.id, { roomCode: room.roomCode, kind: 'watcher' });
+    }
+    const meta = room.getLobbyMeta();
+    socket.emit('lobby:meta', meta);
+    ack?.({ ok: true, meta });
   });
 
   socket.on(
@@ -256,6 +275,31 @@ io.on('connection', (socket: Socket) => {
     ack?.({ ok: true });
   });
 
+  socket.on('tv:updateRules', (partial: Partial<GameRules>, ack) => {
+    const meta = socketMeta.get(socket.id);
+    if (!meta || meta.kind !== 'tv') {
+      ack?.({ ok: false, error: 'Apenas a tela da TV pode usar este canal.' });
+      return;
+    }
+    const room = rooms.get(meta.roomCode);
+    if (!room) {
+      ack?.({ ok: false, error: 'Sala não encontrada.' });
+      return;
+    }
+    ack?.(room.updateRulesFromTv(partial));
+  });
+
+  socket.on('player:leaveLobby', (_payload, ack) =>
+    withPlayerRoom((room, pid) => {
+      const res = room.leaveLobby(pid);
+      if (res.ok) {
+        socketMeta.set(socket.id, { roomCode: room.roomCode, kind: 'watcher' });
+        socket.emit('lobby:meta', room.getLobbyMeta());
+      }
+      return res;
+    }, ack)
+  );
+
   socket.on('host:playAgain', (_payload, ack) =>
     withPlayerRoom((room, pid) => room.playAgain(pid), ack)
   );
@@ -349,6 +393,15 @@ io.on('connection', (socket: Socket) => {
 
   socket.on('player:vote', (payload: { targetId: string | 'skip' }, ack) =>
     withPlayerRoom((room, pid) => room.castVote(pid, payload.targetId), ack)
+  );
+
+  socket.on(
+    'player:addReport',
+    (payload: { targetId: string; tag: CaseReportTag; text: string }, ack) =>
+      withPlayerRoom(
+        (room, pid) => room.addReport(pid, payload.targetId, payload.tag, payload.text || ''),
+        ack
+      )
   );
 
   socket.on('disconnect', () => {

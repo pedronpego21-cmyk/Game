@@ -1,13 +1,16 @@
 import crypto from 'crypto';
-import {
+import type {
   AlibiEntry,
   AssassinChatMessage,
   AvatarId,
   CardInstance,
   CardType,
+  CaseReport,
+  CaseReportTag,
   GameRules,
   InterrogationResult,
   ItemId,
+  LobbyRoomMeta,
   Phase,
   PlantaoReport,
   PlayerGameState,
@@ -23,6 +26,7 @@ import {
   WitnessClue,
 } from '../../shared/types.js';
 import {
+  AVATAR_IDS,
   CARD_POOL,
   CORPORATE_EUPHEMISMS,
   DEFAULT_RULES,
@@ -125,6 +129,7 @@ export class GameRoom {
 
   public witnessClues: Record<string, WitnessClue> = {};
   public assassinChat: AssassinChatMessage[] = [];
+  public reports: CaseReport[] = [];
   public plantao: PlantaoReport | null = null;
   public alibis: AlibiEntry[] = [];
   public cardEvents: PublicCardEvent[] = [];
@@ -224,6 +229,11 @@ export class GameRoom {
       return { ok: false, error: 'Já existe um colega com esse nome na sala.' };
     }
 
+    const takenAvatars = new Set(this.players.map((p) => p.avatar));
+    if (takenAvatars.size < AVATAR_IDS.length && takenAvatars.has(avatar)) {
+      return { ok: false, error: 'Este personagem já foi escolhido por outro jogador! Selecione outro.' };
+    }
+
     const isHost = !this.players.some((p) => p.isHost);
     const player: InternalPlayer = {
       id: randomId('pl'),
@@ -263,6 +273,21 @@ export class GameRoom {
     }
   }
 
+  public leaveLobby(playerId: string): { ok: boolean; error?: string } {
+    if (this.phase !== 'lobby') {
+      return { ok: false, error: 'Só é possível trocar de ficha no lobby.' };
+    }
+    const idx = this.players.findIndex((p) => p.id === playerId);
+    if (idx === -1) return { ok: false, error: 'Jogador não encontrado.' };
+    const [removed] = this.players.splice(idx, 1);
+    if (removed.isHost) {
+      const nextHuman = this.players.find((p) => !p.isBot) ?? this.players[0];
+      if (nextHuman) nextHuman.isHost = true;
+    }
+    this.emit();
+    return { ok: true };
+  }
+
   public addBots(hostId: string, targetTotal = 6): { ok: boolean; error?: string } {
     const host = this.getPlayer(hostId);
     if (!host?.isHost) return { ok: false, error: 'Apenas o anfitrião pode adicionar bots.' };
@@ -277,11 +302,17 @@ export class GameRoom {
       if (this.players.some((p) => p.name === botName)) {
         botName = `${prof.name} #${profileIdx}`;
       }
+      const taken = new Set(this.players.map((p) => p.avatar));
+      const freeAvatar =
+        (!taken.has(prof.avatar) ? prof.avatar : null) ??
+        AVATAR_IDS.find((id) => !taken.has(id)) ??
+        prof.avatar;
+
       this.players.push({
         id: randomId('bot'),
         token: randomId('btok'),
         name: botName,
-        avatar: prof.avatar,
+        avatar: freeAvatar,
         isHost: false,
         alive: true,
         connected: true,
@@ -319,6 +350,14 @@ export class GameRoom {
   public updateRules(hostId: string, partial: Partial<GameRules>): { ok: boolean; error?: string } {
     const host = this.getPlayer(hostId);
     if (!host?.isHost) return { ok: false, error: 'Apenas o anfitrião pode alterar regras.' };
+    return this.applyRulesUpdate(partial);
+  }
+
+  public updateRulesFromTv(partial: Partial<GameRules>): { ok: boolean; error?: string } {
+    return this.applyRulesUpdate(partial);
+  }
+
+  private applyRulesUpdate(partial: Partial<GameRules>): { ok: boolean; error?: string } {
     if (this.phase !== 'lobby') return { ok: false, error: 'Só é possível alterar regras no lobby.' };
 
     this.rules = {
@@ -330,11 +369,11 @@ export class GameRoom {
         typeof partial.playIntroTrailer === 'boolean'
           ? partial.playIntroTrailer
           : this.rules.playIntroTrailer,
-      expedienteSeconds: clampNum(partial.expedienteSeconds, 20, 180, this.rules.expedienteSeconds),
-      ataqueSeconds: clampNum(partial.ataqueSeconds, 8, 45, this.rules.ataqueSeconds),
-      alibiSeconds: clampNum(partial.alibiSeconds, 15, 120, this.rules.alibiSeconds),
-      reuniaoSeconds: clampNum(partial.reuniaoSeconds, 45, 600, this.rules.reuniaoSeconds),
-      votacaoSeconds: clampNum(partial.votacaoSeconds, 15, 90, this.rules.votacaoSeconds),
+      expedienteSeconds: clampNum(partial.expedienteSeconds, 30, 600, this.rules.expedienteSeconds),
+      ataqueSeconds: clampNum(partial.ataqueSeconds, 15, 120, this.rules.ataqueSeconds),
+      alibiSeconds: clampNum(partial.alibiSeconds, 30, 300, this.rules.alibiSeconds),
+      reuniaoSeconds: clampNum(partial.reuniaoSeconds, 30, 600, this.rules.reuniaoSeconds),
+      votacaoSeconds: clampNum(partial.votacaoSeconds, 30, 300, this.rules.votacaoSeconds),
     };
     this.emit();
     return { ok: true };
@@ -433,6 +472,7 @@ export class GameRoom {
     this.interrogationAnnouncedRound = null;
     this.witnessClues = {};
     this.assassinChat = [];
+    this.reports = [];
     this.plantao = null;
     this.alibis = [];
     this.cardEvents = [];
@@ -1023,6 +1063,50 @@ export class GameRoom {
     return { ok: true };
   }
 
+  public addReport(
+    authorId: string,
+    targetId: string,
+    tag: CaseReportTag,
+    text: string
+  ): { ok: boolean; error?: string } {
+    if (this.phase === 'lobby' || this.phase === 'trailer' || this.phase === 'roles') {
+      return { ok: false, error: 'Relatórios só podem ser registrados durante a partida.' };
+    }
+    const author = this.getPlayer(authorId);
+    if (!author || !author.alive) {
+      return { ok: false, error: 'Apenas agentes ativos podem registrar relatórios oficiais.' };
+    }
+    const target = this.getPlayer(targetId);
+    if (!target) {
+      return { ok: false, error: 'Suspeito não encontrado.' };
+    }
+    const cleanText = text.trim().slice(0, 160);
+    if (!cleanText) {
+      return { ok: false, error: 'Escreva o conteúdo do relatório antes de registrar.' };
+    }
+    const validTag: CaseReportTag =
+      tag === 'suspeito' || tag === 'avistado' || tag === 'confiavel' || tag === 'observacao'
+        ? tag
+        : 'observacao';
+
+    this.reports.unshift({
+      id: randomId('rep'),
+      round: this.round,
+      authorId: author.id,
+      authorName: author.name,
+      targetId: target.id,
+      targetName: target.name,
+      tag: validTag,
+      text: cleanText,
+      createdAt: Date.now(),
+    });
+    if (this.reports.length > 60) {
+      this.reports = this.reports.slice(0, 60);
+    }
+    this.emit();
+    return { ok: true };
+  }
+
   public markReadyExpediente(playerId: string): void {
     if (this.phase !== 'expediente') return;
     const p = this.getPlayer(playerId);
@@ -1431,6 +1515,15 @@ export class GameRoom {
     return map;
   }
 
+  public getLobbyMeta(): LobbyRoomMeta {
+    return {
+      roomCode: this.roomCode,
+      phase: this.phase,
+      playerCount: this.players.length,
+      takenAvatars: this.players.map((p) => ({ avatar: p.avatar, playerName: p.name })),
+    };
+  }
+
   public getTvState(): TvGameState {
     return {
       roomCode: this.roomCode,
@@ -1455,6 +1548,7 @@ export class GameRoom {
           ? this.activeChallengeTimer
           : null,
       voteResult: this.voteResult,
+      reports: this.reports,
       winner: this.winner,
       winReason: this.winReason,
       revealedRoles: this.getRevealedRoles(),
@@ -1527,6 +1621,7 @@ export class GameRoom {
       maxMeetingExtensions: this.maxMeetingExtensions,
       myVote: self.vote,
       voteResult: this.voteResult,
+      reports: this.reports,
       winner: this.winner,
       winReason: this.winReason,
       revealedRoles: this.getRevealedRoles(),

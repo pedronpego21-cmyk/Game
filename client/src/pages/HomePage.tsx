@@ -1,12 +1,35 @@
-import React, { useState } from 'react';
-import { Monitor, Smartphone, FileSearch } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { BookOpen, FileSearch, Monitor, Smartphone } from 'lucide-react';
+import { TutorialModal } from '../components/TutorialModal';
 
 interface HomePageProps {
   onNavigate: (path: string) => void;
 }
 
+const TUTORIAL_SEEN_KEY = 'rf_tutorial_seen_v1';
+
 export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
   const [roomInput, setRoomInput] = useState('');
+  const [showTutorial, setShowTutorial] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem(TUTORIAL_SEEN_KEY)) {
+        setShowTutorial(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const handleCloseTutorial = () => {
+    setShowTutorial(false);
+    try {
+      localStorage.setItem(TUTORIAL_SEEN_KEY, '1');
+    } catch {
+      // ignore
+    }
+  };
 
   const handleJoinPhone = (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,9 +58,17 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
             ARQUIVO CONFIDENCIAL • 6 A 16 AGENTES
           </div>
           <h1 style={{ fontSize: 40, lineHeight: 1.1 }}>REUNIÃO DA FIRMA</h1>
-          <p style={{ fontSize: 16, fontWeight: 700, color: '#b8a68a', margin: '10px 0 0' }}>
+          <p style={{ fontSize: 16, fontWeight: 700, color: '#b8a68a', margin: '10px 0 14px' }}>
             Project Assassin — A TV é o quadro de investigação; o celular é o dossiê secreto de cada jogador.
           </p>
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => setShowTutorial(true)}
+            style={{ fontSize: 14 }}
+          >
+            <BookOpen size={16} /> Como Jogar (Tutorial Inicial)
+          </button>
         </div>
 
         <div className="grid-2" style={{ gap: 16 }}>
@@ -48,7 +79,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
               </div>
               <h2 style={{ fontSize: 24 }}>Abrir Quadro da TV</h2>
               <p style={{ color: '#b8a68a', fontWeight: 700, fontSize: 14 }}>
-                Abre a sala com QR Code, planta tática do escritório, plantão de ocorrências, álibis e votação.
+                Abre a sala com QR Code, configurações de tempo (30s, 60s, 90s+), fichas criminais, planta tática e votação.
               </p>
             </div>
             <button
@@ -68,7 +99,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
               </div>
               <h2 style={{ fontSize: 24 }}>Entrar na Investigação</h2>
               <p style={{ color: '#b8a68a', fontWeight: 700, fontSize: 14 }}>
-                Digite o código de 4 letras exibido na TV ou escaneie o QR Code com a câmera.
+                Digite o código de 4 letras exibido na TV ou escaneie o QR Code com a câmera para escolher sua ficha exclusiva.
               </p>
             </div>
             <form onSubmit={handleJoinPhone} className="col-gap">
@@ -91,6 +122,8 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           </div>
         </div>
       </div>
+
+      <TutorialModal open={showTutorial} onClose={handleCloseTutorial} />
     </div>
   );
 };

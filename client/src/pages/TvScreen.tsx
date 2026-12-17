@@ -1,12 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Volume2, VolumeX, Zap, ShieldCheck, Search, Trophy, AlertTriangle } from 'lucide-react';
+import { Volume2, VolumeX, Zap, ShieldCheck, Search, Trophy, AlertTriangle, BookOpen, FileText } from 'lucide-react';
 import { TvGameState } from '@shared/types';
 import { emitAck, getSocket } from '../socket';
 import { CARDS_CLIENT, ROLE_INFO, ROOMS_CLIENT } from '../data/catalog';
 import { AvatarBadge } from '../components/AvatarBadge';
+import { CrimeDossierCard, REPORT_TAG_META } from '../components/CrimeDossierCard';
 import { CardArtwork, MeetingTableScene } from '../components/GameAssets';
 import { OfficeMapSvg } from '../components/OfficeMapSvg';
+import { TimeRulesEditor } from '../components/TimeRulesEditor';
+import { TutorialModal } from '../components/TutorialModal';
 import {
   EventClipOverlay,
   GameEventClipKey,
@@ -50,6 +53,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
   const [tvState, setTvState] = useState<TvGameState | null>(null);
   const [error, setError] = useState('');
   const [muted, setMuted] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
   const [activeClip, setActiveClip] = useState<GameEventClipKey | null>(null);
 
   const prevPhaseRef = useRef<string>('');
@@ -252,6 +256,9 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
               ⏱ {formatTime(secondsLeft)}
             </div>
           )}
+          <button type="button" className="btn-ghost" onClick={() => setShowTutorial(true)}>
+            <BookOpen size={18} /> Tutorial
+          </button>
           <button type="button" className="btn-ghost" onClick={toggleMute} title="Som da TV">
             {muted ? <VolumeX size={20} /> : <Volume2 size={20} />}
           </button>
@@ -308,43 +315,56 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
             </a>
           </div>
 
-          <div className="cartoon-box col-gap">
-            <div className="row-gap" style={{ justifyContent: 'space-between' }}>
-              <h2>Colegas na Sala ({tvState.players.length}/16)</h2>
-              <span className="pill">
-                Revelar papel ao demitir: {tvState.rules.revealRoleOnVote ? 'Sim' : 'Não (Difícil)'}
-              </span>
+          <div className="col-gap">
+            <div className="cartoon-box col-gap">
+              <div className="row-gap" style={{ justifyContent: 'space-between' }}>
+                <h2>Fichas Criminais na Sala ({tvState.players.length}/16)</h2>
+                <span className="pill">
+                  Revelar papel ao demitir: {tvState.rules.revealRoleOnVote ? 'Sim' : 'Não (Difícil)'}
+                </span>
+              </div>
+
+              {tvState.players.length === 0 ? (
+                <div style={{ padding: 28, textAlign: 'center', color: '#a6957a', fontWeight: 700 }}>
+                  Aguardando o primeiro agente escanear o QR Code e escolher sua ficha exclusiva...
+                </div>
+              ) : (
+                <div className="player-grid-tv">
+                  {tvState.players.map((p) => (
+                    <CrimeDossierCard key={p.id} player={p} />
+                  ))}
+                </div>
+              )}
             </div>
 
-            {tvState.players.length === 0 ? (
-              <div style={{ padding: 40, textAlign: 'center', color: '#a6957a', fontWeight: 700 }}>
-                Aguardando o primeiro funcionário escanear o QR Code...
+            <div className="cartoon-box col-gap">
+              <h3>⚙️ Configurar Tempos e Regras Iniciais</h3>
+              <div className="row-wrap" style={{ gap: 16 }}>
+                <label className="row-gap">
+                  <input
+                    type="checkbox"
+                    checked={tvState.rules.revealRoleOnVote}
+                    onChange={(e) => emitAck('tv:updateRules', { revealRoleOnVote: e.target.checked })}
+                    style={{ width: 20, height: 20 }}
+                  />
+                  <span style={{ fontWeight: 700, fontSize: 14 }}>Revelar papel ao demitir</span>
+                </label>
+                <label className="row-gap">
+                  <input
+                    type="checkbox"
+                    checked={tvState.rules.playIntroTrailer}
+                    onChange={(e) => emitAck('tv:updateRules', { playIntroTrailer: e.target.checked })}
+                    style={{ width: 20, height: 20 }}
+                  />
+                  <span style={{ fontWeight: 700, fontSize: 14 }}>Exibir trailer de abertura</span>
+                </label>
               </div>
-            ) : (
-              <div className="player-grid-tv">
-                {tvState.players.map((p) => (
-                  <div key={p.id} className="player-card-tv">
-                    <AvatarBadge avatar={p.avatar} size={46} disconnected={!p.connected} />
-                    <div style={{ minWidth: 0 }}>
-                      <div
-                        style={{
-                          fontWeight: 800,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {p.name}
-                      </div>
-                      <div className="row-wrap" style={{ gap: 4, marginTop: 2 }}>
-                        {p.isHost && <span className="pill">Anfitrião</span>}
-                        {p.isBot && <span className="pill blue">Bot</span>}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+              <TimeRulesEditor
+                compact
+                rules={tvState.rules}
+                onUpdate={(partial) => emitAck('tv:updateRules', partial)}
+              />
+            </div>
           </div>
         </div>
       )}
@@ -373,21 +393,44 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       {tvState.phase === 'expediente' && (
         <div className="tv-map-grid">
           <OfficeMapSvg blackoutActive={tvState.blackoutActive} maxHeight="72vh" />
-          <div className="cartoon-box col-gap">
-            <h3>Status da Equipe (Localizações em Segredo)</h3>
-            <div className="player-grid-tv">
-              {tvState.players.map((p) => (
-                <div key={p.id} className={`player-card-tv ${!p.alive ? 'dead' : ''}`}>
-                  <AvatarBadge avatar={p.avatar} size={40} alive={p.alive} disconnected={!p.connected} />
-                  <div>
-                    <div style={{ fontWeight: 800 }}>{p.name}</div>
-                    <small style={{ color: '#b8a68a', fontWeight: 700 }}>
-                      {!p.alive ? '👻 Fantasma' : p.readyForPhase ? '✓ Pronto' : '💼 Trabalhando'}
-                    </small>
-                  </div>
-                </div>
-              ))}
+          <div className="col-gap">
+            <div className="cartoon-box col-gap">
+              <h3>Fichas dos Agentes (Localizações em Segredo)</h3>
+              <div className="player-grid-tv">
+                {tvState.players.map((p) => (
+                  <CrimeDossierCard
+                    key={p.id}
+                    player={p}
+                    compact
+                    reports={tvState.reports}
+                    statusSubtext={!p.alive ? '👻 Fantasma' : p.readyForPhase ? '✓ Pronto' : '💼 Em campo'}
+                  />
+                ))}
+              </div>
             </div>
+            {tvState.reports.length > 0 && (
+              <div className="cartoon-box col-gap">
+                <h3><FileText size={16} /> Últimos Relatórios Registrados</h3>
+                <div className="col-gap" style={{ maxHeight: 190, overflowY: 'auto' }}>
+                  {tvState.reports.slice(0, 5).map((r) => {
+                    const tagMeta = REPORT_TAG_META[r.tag];
+                    return (
+                      <div key={r.id} className="dossier-card" style={{ padding: '7px 10px' }}>
+                        <div className="row-gap" style={{ justifyContent: 'space-between' }}>
+                          <strong style={{ fontSize: 12.5 }}>
+                            {tagMeta.icon} Sobre {r.targetName}
+                          </strong>
+                          <span className="pill" style={{ fontSize: 10, padding: '1px 6px' }}>
+                            por {r.authorName} (R{r.round})
+                          </span>
+                        </div>
+                        <div style={{ fontSize: 12.5, color: '#e6d5b8', marginTop: 2 }}>{r.text}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -448,15 +491,13 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
             {tvState.players
               .filter((p) => p.alive)
               .map((p) => (
-                <div key={p.id} className="player-card-tv">
-                  <AvatarBadge avatar={p.avatar} size={42} />
-                  <div>
-                    <div style={{ fontWeight: 800 }}>{p.name}</div>
-                    <span className={`pill ${p.hasSubmittedAlibi ? 'green' : ''}`}>
-                      {p.hasSubmittedAlibi ? '✓ Enviado' : 'Escrevendo...'}
-                    </span>
-                  </div>
-                </div>
+                <CrimeDossierCard
+                  key={p.id}
+                  player={p}
+                  compact
+                  reports={tvState.reports}
+                  statusSubtext={p.hasSubmittedAlibi ? '✓ Álibi enviado' : '✍ Escrevendo...'}
+                />
               ))}
           </div>
         </div>
@@ -595,6 +636,37 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
                   </div>
                 )}
               </div>
+
+              {/* Relatórios Investigativos do Caso */}
+              <div className="cartoon-box col-gap">
+                <h3>📂 Relatórios das Fichas ({tvState.reports.length})</h3>
+                {tvState.reports.length === 0 ? (
+                  <p style={{ color: '#a6957a', fontWeight: 700, margin: 0 }}>
+                    Nenhum relatório registrado ainda. Os agentes podem relatar pistas pela aba Fichas no celular.
+                  </p>
+                ) : (
+                  <div className="col-gap" style={{ maxHeight: 220, overflowY: 'auto' }}>
+                    {tvState.reports.map((r) => {
+                      const tagMeta = REPORT_TAG_META[r.tag];
+                      return (
+                        <div key={r.id} className="dossier-card">
+                          <div className="row-gap" style={{ justifyContent: 'space-between' }}>
+                            <strong>
+                              {tagMeta.icon} {tagMeta.label} • {r.targetName}
+                            </strong>
+                            <span className="pill" style={{ fontSize: 11 }}>
+                              por {r.authorName} • R{r.round}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: 13.5, color: '#f4e8d1', marginTop: 4 }}>
+                            {r.text}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -612,15 +684,13 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
                   {tvState.players
                     .filter((p) => p.alive)
                     .map((p) => (
-                      <div key={p.id} className="player-card-tv">
-                        <AvatarBadge avatar={p.avatar} size={44} />
-                        <div>
-                          <div style={{ fontWeight: 800 }}>{p.name}</div>
-                          <span className={`pill ${p.hasVoted ? 'green' : ''}`}>
-                            {p.hasVoted ? '✓ Votou' : 'Decidindo...'}
-                          </span>
-                        </div>
-                      </div>
+                      <CrimeDossierCard
+                        key={p.id}
+                        player={p}
+                        compact
+                        reports={tvState.reports}
+                        statusSubtext={p.hasVoted ? '✓ Voto registrado' : '🗳️ Decidindo...'}
+                      />
                     ))}
                 </div>
               </>
@@ -687,32 +757,16 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
           </div>
 
           <div className="cartoon-box col-gap">
-            <h3><Trophy size={18} /> Papéis Revelados</h3>
+            <h3><Trophy size={18} /> Fichas Criminais Reveladas</h3>
             <div className="player-grid-tv">
-              {tvState.players.map((p) => {
-                const role = tvState.revealedRoles?.[p.id];
-                const info = role ? ROLE_INFO[role] : null;
-                return (
-                  <div
-                    key={p.id}
-                    className="player-card-tv"
-                    style={{ background: info?.bg ?? '#140f10' }}
-                  >
-                    <AvatarBadge avatar={p.avatar} size={46} alive={p.alive} />
-                    <div>
-                      <div style={{ fontWeight: 800 }}>{p.name}</div>
-                      {info && (
-                        <span
-                          className="pill"
-                          style={{ background: '#0b090a', color: info.color, borderColor: info.color }}
-                        >
-                          {info.title}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+              {tvState.players.map((p) => (
+                <CrimeDossierCard
+                  key={p.id}
+                  player={p}
+                  revealedRole={tvState.revealedRoles?.[p.id] ?? null}
+                  reports={tvState.reports}
+                />
+              ))}
             </div>
           </div>
         </div>
@@ -734,6 +788,8 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
           onDone={() => setActiveClip(null)}
         />
       )}
+
+      <TutorialModal open={showTutorial} onClose={() => setShowTutorial(false)} />
     </div>
   );
 };

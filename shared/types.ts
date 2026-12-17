@@ -179,6 +179,27 @@ export interface AssassinChatMessage {
   timestamp: number;
 }
 
+export type CaseReportTag = 'suspeito' | 'avistado' | 'confiavel' | 'observacao';
+
+export interface CaseReport {
+  id: string;
+  round: number;
+  authorId: string;
+  authorName: string;
+  targetId: string;
+  targetName: string;
+  tag: CaseReportTag;
+  text: string;
+  createdAt: number;
+}
+
+export interface LobbyRoomMeta {
+  roomCode: string;
+  phase: Phase;
+  playerCount: number;
+  takenAvatars: { avatar: AvatarId; playerName: string }[];
+}
+
 export interface WitnessClue {
   round: number;
   roomId: RoomId;
@@ -227,6 +248,7 @@ export interface TvGameState {
     kind: 'questionar' | 'silencio';
   } | null;
   voteResult: VoteResult | null;
+  reports: CaseReport[];
   winner: 'employees' | 'assassins' | null;
   winReason: string | null;
   revealedRoles: Record<string, Role> | null;
@@ -274,6 +296,7 @@ export interface PlayerGameState {
   maxMeetingExtensions: number;
   myVote: string | 'skip' | null;
   voteResult: VoteResult | null;
+  reports: CaseReport[];
   winner: 'employees' | 'assassins' | null;
   winReason: string | null;
   revealedRoles: Record<string, Role> | null;
@@ -281,15 +304,24 @@ export interface PlayerGameState {
   serverNow: number;
 }
 
-export const AVATAR_LIST: { id: AvatarId; label: string; image: string; color: string }[] = [
-  { id: 'avatar_1', label: 'Agente 01', image: '/avatars/avatar-1.png', color: '#b91c1c' },
-  { id: 'avatar_2', label: 'Agente 02', image: '/avatars/avatar-2.png', color: '#991b1b' },
-  { id: 'avatar_3', label: 'Agente 03', image: '/avatars/avatar-3.png', color: '#dc2626' },
-  { id: 'avatar_4', label: 'Agente 04', image: '/avatars/avatar-4.png', color: '#b91c1c' },
-  { id: 'avatar_5', label: 'Agente 05', image: '/avatars/avatar-5.png', color: '#991b1b' },
-  { id: 'avatar_6', label: 'Agente 06', image: '/avatars/avatar-6.png', color: '#dc2626' },
-  { id: 'avatar_7', label: 'Agente 07', image: '/avatars/avatar-7.png', color: '#b91c1c' },
-  { id: 'avatar_8', label: 'Agente 08', image: '/avatars/avatar-8.png', color: '#991b1b' },
-  { id: 'avatar_9', label: 'Agente 09', image: '/avatars/avatar-9.png', color: '#dc2626' },
-  { id: 'avatar_10', label: 'Agente 10', image: '/avatars/avatar-10.png', color: '#b91c1c' },
+export interface AvatarDefinition {
+  id: AvatarId;
+  label: string;
+  badgeCode: string;
+  jobTitle: string;
+  image: string;
+  color: string;
+}
+
+export const AVATAR_LIST: AvatarDefinition[] = [
+  { id: 'avatar_1', label: 'Agente 01', badgeCode: 'EXP-01', jobTitle: 'Analista de Operações', image: '/avatars/avatar-1.png', color: '#b91c1c' },
+  { id: 'avatar_2', label: 'Agente 02', badgeCode: 'EXP-02', jobTitle: 'Estagiário de Campo', image: '/avatars/avatar-2.png', color: '#991b1b' },
+  { id: 'avatar_3', label: 'Agente 03', badgeCode: 'EXP-03', jobTitle: 'Coordenador Comercial', image: '/avatars/avatar-3.png', color: '#dc2626' },
+  { id: 'avatar_4', label: 'Agente 04', badgeCode: 'EXP-04', jobTitle: 'Relações Públicas', image: '/avatars/avatar-4.png', color: '#b91c1c' },
+  { id: 'avatar_5', label: 'Agente 05', badgeCode: 'EXP-05', jobTitle: 'Analista de RH', image: '/avatars/avatar-5.png', color: '#991b1b' },
+  { id: 'avatar_6', label: 'Agente 06', badgeCode: 'EXP-06', jobTitle: 'Gestora de Contas', image: '/avatars/avatar-6.png', color: '#dc2626' },
+  { id: 'avatar_7', label: 'Agente 07', badgeCode: 'EXP-07', jobTitle: 'Técnico de TI', image: '/avatars/avatar-7.png', color: '#b91c1c' },
+  { id: 'avatar_8', label: 'Agente 08', badgeCode: 'EXP-08', jobTitle: 'Auditoria Interna', image: '/avatars/avatar-8.png', color: '#991b1b' },
+  { id: 'avatar_9', label: 'Agente 09', badgeCode: 'EXP-09', jobTitle: 'Supervisor Financeiro', image: '/avatars/avatar-9.png', color: '#dc2626' },
+  { id: 'avatar_10', label: 'Agente 10', badgeCode: 'EXP-10', jobTitle: 'Diretor de Compliance', image: '/avatars/avatar-10.png', color: '#b91c1c' },
 ];
