@@ -14,6 +14,7 @@ import { TutorialModal } from '../components/TutorialModal';
 import {
   EventClipOverlay,
   GameEventClipKey,
+  pickRandomKillClip,
 } from '../components/EventClipPlayer';
 import { soundFx } from '../audio/soundFx';
 
@@ -62,6 +63,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
   const prevBlackoutRef = useRef<boolean>(false);
   const prevVoteResultRoundRef = useRef<number | null>(null);
   const prevInterrogationRoundRef = useRef<number | null>(null);
+  const lastKillClipRef = useRef<GameEventClipKey | null>(null);
 
   useEffect(() => {
     const socket = getSocket();
@@ -78,7 +80,9 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
         if (state.phase === 'plantao') {
           if (state.plantao?.victimId && !state.plantao.savedByDoctor) {
             soundFx.plantaoBad();
-            setActiveClip('kill');
+            const chosenKill = pickRandomKillClip(lastKillClipRef.current);
+            lastKillClipRef.current = chosenKill;
+            setActiveClip(chosenKill);
           } else if (state.plantao?.savedByDoctor) {
             soundFx.plantaoGood();
             setActiveClip('saved');

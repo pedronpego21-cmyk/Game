@@ -3,6 +3,8 @@ import { FullscreenVideoOverlay } from './FullscreenVideoPlayer';
 
 export type GameEventClipKey =
   | 'kill'
+  | 'kill_2'
+  | 'kill_3'
   | 'saved'
   | 'fired_assassin'
   | 'witness'
@@ -13,6 +15,13 @@ export type GameEventClipKey =
   | 'win_employees'
   | 'win_assassins';
 
+export const KILL_CLIP_KEYS: GameEventClipKey[] = ['kill', 'kill_2', 'kill_3'];
+
+export function pickRandomKillClip(lastClip?: GameEventClipKey | null): GameEventClipKey {
+  const pool = lastClip ? KILL_CLIP_KEYS.filter((k) => k !== lastClip) : KILL_CLIP_KEYS;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
 export const EVENT_CLIP_META: Record<
   GameEventClipKey,
   { src: string; badge: string; title: string }
@@ -21,6 +30,16 @@ export const EVENT_CLIP_META: Record<
     src: '/media/events/kill.mp4',
     badge: 'OCORRÊNCIA NO EXPEDIENTE',
     title: 'Um colega foi afastado permanentemente!',
+  },
+  kill_2: {
+    src: '/media/events/kill_2.mp4',
+    badge: 'OCORRÊNCIA NO EXPEDIENTE',
+    title: 'Ataque surpresa no arquivo da firma!',
+  },
+  kill_3: {
+    src: '/media/events/kill_3.mp4',
+    badge: 'OCORRÊNCIA NO EXPEDIENTE',
+    title: 'Emboscada silenciosa na sala reservada!',
   },
   saved: {
     src: '/media/events/saved.mp4',
@@ -82,7 +101,7 @@ export const EventClipOverlay: React.FC<{
       title={meta.title}
       muted={tvMuted}
       controls={false}
-      autoCloseMs={5200}
+      autoCloseMs={KILL_CLIP_KEYS.includes(clipKey) ? 6200 : 5200}
       closeLabel="Pular"
       onEnded={onDone}
       onClose={onDone}
