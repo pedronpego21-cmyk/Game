@@ -20,7 +20,7 @@ export const App: React.FC = () => {
   if (path.startsWith('/tv')) {
     const parts = path.split('/').filter(Boolean);
     const isFarmMode = parts[1] === 'fazenda';
-    const initialRoomCode = isFarmMode ? undefined : parts[1];
+    const initialRoomCode = isFarmMode ? parts[2] : parts[1];
     return <TvScreen initialRoomCode={initialRoomCode} initialGameMode={isFarmMode ? 'fazenda' : 'firma'} onNavigate={navigate} />;
   }
 
