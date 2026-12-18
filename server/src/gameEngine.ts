@@ -33,8 +33,6 @@ import {
   DEFAULT_RULES,
   getRoleDistribution,
   ITEMS,
-  ROOM_LIST,
-  ROOMS,
   getRoomsForMode,
   getRoomDefinitionsForMode,
 } from './gameData.js';
