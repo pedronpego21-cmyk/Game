@@ -276,6 +276,8 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
   };
 
   // ==================== NOT JOINED YET ====================
+  useEffect(() => { if (playerState?.gameMode === 'fazenda') { setAlibiRoom('casa_principal'); setCardTargetRoom('casa_principal'); } else if (playerState?.gameMode === 'firma') { setAlibiRoom('recepcao'); setCardTargetRoom('recepcao'); } }, [playerState?.gameMode]);
+
   if (!playerState) {
     const takenMap = new Map<AvatarId, string>(
       (lobbyMeta?.takenAvatars ?? []).map((t) => [t.avatar, t.playerName])
@@ -431,7 +433,6 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
   const roleInfo = playerState.role ? ROLE_INFO[playerState.role] : null;
   const isAssassin = playerState.role === 'assassin';
   const isGhost = !playerState.self.alive;
-  useEffect(() => { if (playerState?.gameMode === 'fazenda') { setAlibiRoom('casa_principal'); setCardTargetRoom('casa_principal'); } else if (playerState?.gameMode === 'firma') { setAlibiRoom('recepcao'); setCardTargetRoom('recepcao'); } }, [playerState?.gameMode]);
   const activeRoomList = ROOM_LIST_CLIENT.filter((room) => playerState.gameMode === 'fazenda' ? room.id.startsWith('casa_') || ['celeiro','estabulos','moinho','plantacoes','pomar','poco','lago'].includes(room.id) : ['recepcao','copa','ti','rh','arquivo','almoxarifado','diretoria','reuniao'].includes(room.id));
   const currentRoom = playerState.currentRoomId ? ROOMS_CLIENT[playerState.currentRoomId] : null;
   const aliveOthers = playerState.players.filter((p) => p.alive && p.id !== playerState.selfId);
