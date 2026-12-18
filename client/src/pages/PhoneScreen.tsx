@@ -297,7 +297,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
             </button>
           </div>
           <div style={{ textAlign: 'center' }}>
-            <h1 style={{ fontSize: 28 }}>Entrar na Firma</h1>
+            <h1 style={{ fontSize: 28 }}>Entrar na Investigação</h1>
           </div>
 
           {error && <p className="error-inline">{error}</p>}
@@ -431,6 +431,8 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
   const roleInfo = playerState.role ? ROLE_INFO[playerState.role] : null;
   const isAssassin = playerState.role === 'assassin';
   const isGhost = !playerState.self.alive;
+  useEffect(() => { if (playerState?.gameMode === 'fazenda') { setAlibiRoom('casa_principal'); setCardTargetRoom('casa_principal'); } else if (playerState?.gameMode === 'firma') { setAlibiRoom('recepcao'); setCardTargetRoom('recepcao'); } }, [playerState?.gameMode]);
+  const activeRoomList = ROOM_LIST_CLIENT.filter((room) => playerState.gameMode === 'fazenda' ? room.id.startsWith('casa_') || ['celeiro','estabulos','moinho','plantacoes','pomar','poco','lago'].includes(room.id) : ['recepcao','copa','ti','rh','arquivo','almoxarifado','diretoria','reuniao'].includes(room.id));
   const currentRoom = playerState.currentRoomId ? ROOMS_CLIENT[playerState.currentRoomId] : null;
   const aliveOthers = playerState.players.filter((p) => p.alive && p.id !== playerState.selfId);
 
@@ -446,7 +448,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
             </div>
             <div className="row-wrap" style={{ gap: 4 }}>
               <span className="pill" style={{ fontSize: 11, padding: '2px 7px' }}>
-                Sala {playerState.roomCode}
+                {playerState.gameMode === 'fazenda' ? 'Fazenda' : 'Firma'} • Sala {playerState.roomCode}
               </span>
               {roleInfo && (
                 <span
@@ -1163,7 +1165,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                   onChange={(e) => setAlibiRoom(e.target.value as RoomId)}
                   style={{ marginTop: 4 }}
                 >
-                  {ROOM_LIST_CLIENT.map((r) => (
+                  {activeRoomList.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.name}
                     </option>
