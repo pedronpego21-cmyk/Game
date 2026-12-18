@@ -126,6 +126,14 @@ export class GameRoom {
     almoxarifado: new Set(),
     diretoria: new Set(),
     reuniao: new Set(),
+    casa_principal: new Set(),
+    celeiro: new Set(),
+    estabulos: new Set(),
+    moinho: new Set(),
+    plantacoes: new Set(),
+    pomar: new Set(),
+    poco: new Set(),
+    lago: new Set(),
   };
 
   public doctorProtectedId: string | null = null;
