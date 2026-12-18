@@ -8,7 +8,6 @@ import type {
   CaseReport,
   CaseReportTag,
   GameRules,
-  GameMode,
   InterrogationResult,
   ItemId,
   LobbyRoomMeta,
@@ -33,8 +32,8 @@ import {
   DEFAULT_RULES,
   getRoleDistribution,
   ITEMS,
-  getRoomsForMode,
-  getRoomDefinitionsForMode,
+  ROOM_LIST,
+  ROOMS,
 } from './gameData.js';
 
 interface InternalPlayer {
@@ -95,10 +94,6 @@ function randomId(prefix = 'id'): string {
 
 export class GameRoom {
   public readonly roomCode: string;
-  public readonly gameMode: GameMode;
-  private get roomList() { return getRoomsForMode(this.gameMode); }
-  private get rooms() { return getRoomDefinitionsForMode(this.gameMode); }
-  private get items() { return ITEMS; }
   private joinUrlBase: string;
   public phase: Phase = 'lobby';
   public round = 0;
@@ -124,14 +119,6 @@ export class GameRoom {
     almoxarifado: new Set(),
     diretoria: new Set(),
     reuniao: new Set(),
-    casa_principal: new Set(),
-    celeiro: new Set(),
-    estabulos: new Set(),
-    moinho: new Set(),
-    plantacoes: new Set(),
-    pomar: new Set(),
-    poco: new Set(),
-    lago: new Set(),
   };
 
   public doctorProtectedId: string | null = null;
@@ -164,9 +151,8 @@ export class GameRoom {
   private phaseTimeout: NodeJS.Timeout | null = null;
   private onUpdate: () => void;
 
-  constructor(roomCode: string, joinUrlBase: string, onUpdate: () => void, gameMode: GameMode = 'firma') {
+  constructor(roomCode: string, joinUrlBase: string, onUpdate: () => void) {
     this.roomCode = roomCode;
-    this.gameMode = gameMode;
     this.joinUrlBase = joinUrlBase;
     this.onUpdate = onUpdate;
   }
@@ -500,7 +486,7 @@ export class GameRoom {
     this.winner = null;
     this.winReason = null;
 
-    for (const room of this.roomList) {
+    for (const room of ROOM_LIST) {
       this.roomVisitorsThisRound[room.id] = new Set();
     }
 
@@ -530,7 +516,7 @@ export class GameRoom {
   }
 
   private generateInitialQuests(isFake: boolean): QuestTask[] {
-    const pickedRooms = shuffle(this.roomList).slice(0, 3);
+    const pickedRooms = shuffle(ROOM_LIST).slice(0, 3);
     return pickedRooms.map((r) => ({
       id: randomId('q'),
       roomId: r.id,
@@ -544,8 +530,8 @@ export class GameRoom {
 
   private generateNextQuest(existing: QuestTask[], isFake: boolean): QuestTask {
     const activeRooms = new Set(existing.filter((q) => !q.completed).map((q) => q.roomId));
-    const candidates = this.roomList.filter((r) => !activeRooms.has(r.id));
-    const pool = candidates.length > 0 ? candidates : this.roomList;
+    const candidates = ROOM_LIST.filter((r) => !activeRooms.has(r.id));
+    const pool = candidates.length > 0 ? candidates : ROOM_LIST;
     const picked = pool[Math.floor(Math.random() * pool.length)];
     return {
       id: randomId('q'),
@@ -575,7 +561,7 @@ export class GameRoom {
     this.voteResult = null;
     this.meetingExtensionsUsed = 0;
 
-    for (const room of this.roomList) {
+    for (const room of ROOM_LIST) {
       this.roomVisitorsThisRound[room.id] = new Set();
     }
 
@@ -686,7 +672,7 @@ export class GameRoom {
         savedByDoctor: true,
         blackoutUsed: this.blackoutThisRound,
         headline: `Milagre no expediente! ${victim.name} foi salvo(a) pelo Médico!`,
-        subheadline: `Houve tentativa em ${this.rooms[attackRoomId!].name}, mas o atendimento médico evitou o afastamento.`,
+        subheadline: `Houve tentativa em ${ROOMS[attackRoomId!].name}, mas o atendimento médico evitou o afastamento.`,
       };
     } else if (victim) {
       this.plantao = {
@@ -698,7 +684,7 @@ export class GameRoom {
         savedByDoctor: false,
         blackoutUsed: this.blackoutThisRound,
         headline: `${victim.name} foi afastado(a) permanentemente!`,
-        subheadline: `Encontrado(a) em ${this.rooms[attackRoomId!].name} — ${euphemism}`,
+        subheadline: `Encontrado(a) em ${ROOMS[attackRoomId!].name} — ${euphemism}`,
       };
     } else {
       this.plantao = {
@@ -881,13 +867,13 @@ export class GameRoom {
     const player = this.getPlayer(playerId);
     if (!player) return { ok: false, error: 'Jogador não encontrado.' };
 
-    const room = this.rooms[roomId];
+    const room = ROOMS[roomId];
     if (!room) return { ok: false, error: 'Cômodo inválido.' };
 
     // Locked check: Assassins and Ghosts can enter any room; living non-assassins need the key
     if (room.lockedBy && player.alive && player.role !== 'assassin') {
       if (!player.inventory.includes(room.lockedBy)) {
-        const neededName = this.items[room.lockedBy].name;
+        const neededName = ITEMS[room.lockedBy].name;
         return { ok: false, error: `Sala trancada! Você precisa de: ${neededName}.` };
       }
     }
@@ -912,7 +898,7 @@ export class GameRoom {
     if (!player.currentRoomId) {
       return { ok: false, error: 'Escolha um cômodo primeiro.' };
     }
-    const room = this.rooms[player.currentRoomId];
+    const room = ROOMS[player.currentRoomId];
     const allowed =
       player.role === 'assassin'
         ? [...room.pickupItems, ...room.assassinPickupItems]
@@ -956,7 +942,7 @@ export class GameRoom {
     if (!quest) return { ok: false, error: 'Quest não encontrada ou já concluída.' };
 
     if (player.currentRoomId !== quest.roomId) {
-      return { ok: false, error: `Entre em ${this.rooms[quest.roomId].name} para concluir essa quest.` };
+      return { ok: false, error: `Entre em ${ROOMS[quest.roomId].name} para concluir essa quest.` };
     }
 
     // Living non-assassins need required item; ghosts and assassins (faking) can run it
@@ -964,7 +950,7 @@ export class GameRoom {
       if (!player.inventory.includes(quest.requiredItem)) {
         return {
           ok: false,
-          error: `Você precisa do item "${this.items[quest.requiredItem].name}" para essa quest.`,
+          error: `Você precisa do item "${ITEMS[quest.requiredItem].name}" para essa quest.`,
         };
       }
     }
@@ -1181,7 +1167,7 @@ export class GameRoom {
     if (!player || !player.alive) {
       return { ok: false, error: 'Apenas jogadores vivos enviam álibi.' };
     }
-    if (!this.rooms[roomId]) return { ok: false, error: 'Cômodo inválido.' };
+    if (!ROOMS[roomId]) return { ok: false, error: 'Cômodo inválido.' };
 
     player.alibiSubmitted = {
       roomId,
@@ -1266,7 +1252,7 @@ export class GameRoom {
     } else if (card.type === 'verificar_item') {
       const target = payload.targetPlayerId ? this.getPlayer(payload.targetPlayerId) : null;
       const itemId = payload.itemId;
-      if (!target || !target.alive || !itemId || !this.items[itemId]) {
+      if (!target || !target.alive || !itemId || !ITEMS[itemId]) {
         return { ok: false, error: 'Escolha o jogador e o item para verificar.' };
       }
       actor.cards.splice(cardIdx, 1);
@@ -1286,7 +1272,7 @@ export class GameRoom {
       }
 
       const visibleInventoryDisguised = target.inventory.map((id) => {
-        const def = this.items[id];
+        const def = ITEMS[id];
         return target.role === 'assassin' && def.disguiseName ? def.disguiseName : def.name;
       });
 
@@ -1336,7 +1322,7 @@ export class GameRoom {
       });
     } else if (card.type === 'camera_seguranca') {
       const roomId = payload.targetRoomId;
-      if (!roomId || !this.rooms[roomId]) {
+      if (!roomId || !ROOMS[roomId]) {
         return { ok: false, error: 'Escolha um cômodo para checar a câmera.' };
       }
       actor.cards.splice(cardIdx, 1);
@@ -1447,11 +1433,11 @@ export class GameRoom {
   private runBotsForExpediente(): void {
     const bots = this.players.filter((p) => p.isBot);
     for (const bot of bots) {
-      const accessibleRooms = this.roomList.filter(
+      const accessibleRooms = ROOM_LIST.filter(
         (r) => !r.lockedBy || !bot.alive || bot.role === 'assassin' || bot.inventory.includes(r.lockedBy)
       );
       const chosenRoom =
-        accessibleRooms[Math.floor(Math.random() * accessibleRooms.length)] ?? this.roomList[0];
+        accessibleRooms[Math.floor(Math.random() * accessibleRooms.length)] ?? ROOMS.recepcao;
       bot.currentRoomId = chosenRoom.id;
       bot.currentAction = `Trabalhando em ${chosenRoom.name}`;
       if (bot.alive) {
@@ -1565,7 +1551,6 @@ export class GameRoom {
   public getLobbyMeta(): LobbyRoomMeta {
     return {
       roomCode: this.roomCode,
-      gameMode: this.gameMode,
       phase: this.phase,
       playerCount: this.players.length,
       takenAvatars: this.players.map((p) => ({ avatar: p.avatar, playerName: p.name })),
@@ -1575,7 +1560,6 @@ export class GameRoom {
   public getTvState(): TvGameState {
     return {
       roomCode: this.roomCode,
-      gameMode: this.gameMode,
       joinUrl: `${this.joinUrlBase}/play/${this.roomCode}`,
       phase: this.phase,
       round: this.round,
@@ -1631,7 +1615,6 @@ export class GameRoom {
 
     return {
       roomCode: this.roomCode,
-      gameMode: this.gameMode,
       selfId: self.id,
       playerToken: self.token,
       phase: this.phase,
