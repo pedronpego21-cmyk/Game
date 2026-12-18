@@ -20,6 +20,10 @@ export const AVATAR_IDS: AvatarId[] = [
   'avatar_8',
   'avatar_9',
   'avatar_10',
+  'avatar_11',
+  'avatar_12',
+  'avatar_13',
+  'avatar_14',
 ];
 
 export const DEFAULT_RULES: GameRules = {

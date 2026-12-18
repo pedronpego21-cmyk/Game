@@ -49,7 +49,11 @@ export type AvatarId =
   | 'avatar_7'
   | 'avatar_8'
   | 'avatar_9'
-  | 'avatar_10';
+  | 'avatar_10'
+  | 'avatar_11'
+  | 'avatar_12'
+  | 'avatar_13'
+  | 'avatar_14';
 
 export interface RoomDefinition {
   id: RoomId;
@@ -324,4 +328,8 @@ export const AVATAR_LIST: AvatarDefinition[] = [
   { id: 'avatar_8', label: 'Agente 08', badgeCode: 'EXP-08', jobTitle: 'Auditoria Interna', image: '/avatars/avatar-8.png?v=polaroid2', color: '#991b1b' },
   { id: 'avatar_9', label: 'Agente 09', badgeCode: 'EXP-09', jobTitle: 'Supervisor Financeiro', image: '/avatars/avatar-9.png?v=polaroid2', color: '#dc2626' },
   { id: 'avatar_10', label: 'Agente 10', badgeCode: 'EXP-10', jobTitle: 'Diretor de Compliance', image: '/avatars/avatar-10.png?v=polaroid2', color: '#b91c1c' },
+  { id: 'avatar_11', label: 'Agente 11', badgeCode: 'EXP-11', jobTitle: 'Assistente de Marketing', image: '/avatars/avatar-11.png?v=polaroid2', color: '#dc2626' },
+  { id: 'avatar_12', label: 'Agente 12', badgeCode: 'EXP-12', jobTitle: 'Assistente Administrativa', image: '/avatars/avatar-12.png?v=polaroid2', color: '#b91c1c' },
+  { id: 'avatar_13', label: 'Agente 13', badgeCode: 'EXP-13', jobTitle: 'Designer de Conteúdo', image: '/avatars/avatar-13.png?v=polaroid2', color: '#991b1b' },
+  { id: 'avatar_14', label: 'Agente 14', badgeCode: 'EXP-14', jobTitle: 'Gerente de Segurança', image: '/avatars/avatar-14.png?v=polaroid2', color: '#dc2626' },
 ];
