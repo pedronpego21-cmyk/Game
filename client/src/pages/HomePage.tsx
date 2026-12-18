@@ -129,11 +129,16 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
       <section className="home-panels">
         <div className="home-folder tv">
           <div className="home-folder-tab"><Monitor size={20} /> PAINEL CENTRAL (TV)</div>
-          <h2>Abrir Quadro da TV</h2>
-          <p>Abre a sala com QR Code, configurações de tempo (30s, 60s, 90s+), fichas criminais, planta tática e votação.</p>
-          <button type="button" className="btn-primary home-cta" onClick={() => onNavigate('/tv')}>
-            <Monitor size={26} /> Criar Sala na TV
-          </button>
+          <h2>Escolha seu cenário</h2>
+          <p>Escolha um dos dois cenários. Cada sala terá seu próprio mapa, áreas, itens e missões, mantendo as mesmas regras de investigação.</p>
+          <div className="col-gap">
+            <button type="button" className="btn-primary home-cta" onClick={() => onNavigate('/tv')}>
+              <Monitor size={24} /> Reunião da Firma
+            </button>
+            <button type="button" className="btn-secondary home-cta" onClick={() => onNavigate('/tv/fazenda')}>
+              🌾 Fazenda — O Mistério da Colheita
+            </button>
+          </div>
         </div>
 
         <div className="home-folder phone">
