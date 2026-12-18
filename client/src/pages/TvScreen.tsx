@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Volume2, VolumeX, Zap, ShieldCheck, Search, Trophy, AlertTriangle, BookOpen, FileText, Play } from 'lucide-react';
-import { PublicCardEvent, TvGameState } from '@shared/types';
+import { GameMode, PublicCardEvent, TvGameState } from '@shared/types';
 import { emitAck, getSocket } from '../socket';
 import { CARDS_CLIENT, ROLE_INFO, ROOMS_CLIENT } from '../data/catalog';
 import { AvatarBadge } from '../components/AvatarBadge';
@@ -23,6 +23,7 @@ import { soundFx } from '../audio/soundFx';
 
 interface TvScreenProps {
   initialRoomCode?: string;
+  initialGameMode?: GameMode;
   onNavigate: (path: string) => void;
 }
 
@@ -99,7 +100,7 @@ export function useFitToScreen(ref: React.RefObject<HTMLDivElement | null>) {
   }, [fit]);
 }
 
-export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate }) => {
+export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, initialGameMode = 'firma', onNavigate }) => {
   const shellRef = useRef<HTMLDivElement>(null);
   useFitToScreen(shellRef);
   const [showNewspaper, setShowNewspaper] = useState(false);
@@ -230,6 +231,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
     const subscribe = () => {
       emitAck<{ ok: boolean; roomCode?: string; error?: string }>('tv:subscribe', {
         roomCode: knownRoom,
+        gameMode: initialGameMode,
       }).then((res) => {
         if (!res.ok) {
           setError(res.error || 'Não foi possível abrir a sala na TV.');
@@ -257,7 +259,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('online', onVisible);
     };
-  }, [initialRoomCode]);
+  }, [initialRoomCode, initialGameMode]);
 
   const secondsLeft = useCountdown(tvState?.phaseEndsAt ?? null, tvState?.serverNow ?? Date.now());
   const challengeLeft = useCountdown(
