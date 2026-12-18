@@ -7,12 +7,12 @@ import { CARDS_CLIENT, ROLE_INFO, ROOMS_CLIENT } from '../data/catalog';
 import { AvatarBadge } from '../components/AvatarBadge';
 import { CrimeDossierCard, REPORT_TAG_META } from '../components/CrimeDossierCard';
 import { CardArtwork, MeetingTableScene } from '../components/GameAssets';
-import { FullscreenVideoOverlay } from '../components/FullscreenVideoPlayer';
 import { OfficeMapSvg } from '../components/OfficeMapSvg';
 import { TimeRulesEditor } from '../components/TimeRulesEditor';
 import { TutorialModal } from '../components/TutorialModal';
 import { Clipboard } from '../components/Clipboard';
 import { NewspaperIntro } from '../components/NewspaperIntro';
+import { NewspaperTrailer } from '../components/NewspaperTrailer';
 import { CardPlayOverlay } from '../components/CardPlayOverlay';
 import {
   EventClipOverlay,
@@ -888,10 +888,9 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
     </div>
 
       {tvState.phase === 'trailer' && (
-        <FullscreenVideoOverlay
+        <NewspaperTrailer
           src="/media/intro-trailer.mp4"
-          badge="🎬 ARQUIVO CONFIDENCIAL • TRAILER DE ABERTURA"
-          title="Reunião da Firma — Abertura"
+          roomCode={tvState.roomCode}
           muted={muted}
           closeLabel="Pular Trailer"
           onEnded={() => emitAck('tv:trailerEnded')}
