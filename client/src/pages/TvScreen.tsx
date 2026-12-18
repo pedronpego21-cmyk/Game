@@ -8,6 +8,7 @@ import { AvatarBadge } from '../components/AvatarBadge';
 import { CrimeDossierCard, REPORT_TAG_META } from '../components/CrimeDossierCard';
 import { CardArtwork, MeetingTableScene } from '../components/GameAssets';
 import { OfficeMapSvg } from '../components/OfficeMapSvg';
+import { FarmMapSvg } from '../components/FarmMapSvg';
 import { TimeRulesEditor } from '../components/TimeRulesEditor';
 import { TutorialModal } from '../components/TutorialModal';
 import { Clipboard } from '../components/Clipboard';
@@ -474,7 +475,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, initialGame
       {/* PHASE: EXPEDIENTE */}
       {tvState.phase === 'expediente' && (
         <div className="tv-map-grid">
-          <OfficeMapSvg blackoutActive={tvState.blackoutActive} maxHeight="calc(70vh / var(--tvz, 1))" />
+          {tvState.gameMode === 'fazenda' ? <FarmMapSvg blackoutActive={tvState.blackoutActive} maxHeight="calc(70vh / var(--tvz, 1))" /> : <OfficeMapSvg blackoutActive={tvState.blackoutActive} maxHeight="calc(70vh / var(--tvz, 1))" />}
           <div className="col-gap">
             <Clipboard title="Fichas dos Agentes" subtitle="Localizações em segredo" stamp="EM CAMPO">
               <div className="player-grid-tv">
@@ -532,7 +533,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, initialGame
       {tvState.phase === 'plantao' && tvState.plantao && (
         <div className={tvState.plantao.roomId ? 'tv-map-grid' : 'col-gap'}>
           {tvState.plantao.roomId && (
-            <OfficeMapSvg highlightRoomId={tvState.plantao.roomId} maxHeight="calc(66vh / var(--tvz, 1))" />
+            {tvState.gameMode === 'fazenda' ? <FarmMapSvg highlightRoomId={tvState.plantao.roomId} maxHeight="calc(66vh / var(--tvz, 1))" /> : <OfficeMapSvg highlightRoomId={tvState.plantao.roomId} maxHeight="calc(66vh / var(--tvz, 1))" />}
           )}
           <div className={`news-banner ${tvState.plantao.savedByDoctor || !tvState.plantao.victimId ? 'good' : ''}`}>
             <div className="row-gap" style={{ marginBottom: 12 }}>
