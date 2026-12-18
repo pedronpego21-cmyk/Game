@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Volume2, VolumeX, Zap, ShieldCheck, Search, Trophy, AlertTriangle, BookOpen, FileText, Play } from 'lucide-react';
-import { TvGameState } from '@shared/types';
+import { PublicCardEvent, TvGameState } from '@shared/types';
 import { emitAck, getSocket } from '../socket';
 import { CARDS_CLIENT, ROLE_INFO, ROOMS_CLIENT } from '../data/catalog';
 import { AvatarBadge } from '../components/AvatarBadge';
@@ -13,6 +13,7 @@ import { TimeRulesEditor } from '../components/TimeRulesEditor';
 import { TutorialModal } from '../components/TutorialModal';
 import { Clipboard } from '../components/Clipboard';
 import { NewspaperIntro } from '../components/NewspaperIntro';
+import { CardPlayOverlay } from '../components/CardPlayOverlay';
 import {
   EventClipOverlay,
   GameEventClipKey,
@@ -102,6 +103,8 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
   const shellRef = useRef<HTMLDivElement>(null);
   useFitToScreen(shellRef);
   const [showNewspaper, setShowNewspaper] = useState(false);
+  const [cardQueue, setCardQueue] = useState<PublicCardEvent[]>([]);
+  const firstStateRef = useRef(true);
   const [tvState, setTvState] = useState<TvGameState | null>(null);
   const [error, setError] = useState('');
   const [muted, setMuted] = useState(false);
@@ -127,7 +130,8 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       prevCountRef.current = state.players.length;
 
       const phaseChanged = Boolean(prevPhaseRef.current && prevPhaseRef.current !== state.phase);
-      if (prevPhaseRef.current === 'lobby' && (state.phase === 'trailer' || state.phase === 'roles')) {
+      // Jornal abre DEPOIS do trailer: trailer → jornal → papéis (ou lobby → jornal se não houver trailer)
+      if ((prevPhaseRef.current === 'trailer' || prevPhaseRef.current === 'lobby') && state.phase === 'roles') {
         setShowNewspaper(true);
       }
       if (phaseChanged) {
@@ -203,17 +207,20 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       }
 
       if (state.cardEvents.length > prevCardCountRef.current) {
-        const last = state.cardEvents[state.cardEvents.length - 1];
+        const fresh = state.cardEvents.slice(prevCardCountRef.current);
+        const last = fresh[fresh.length - 1];
         if (last?.type === 'silencio_estagiario') {
           soundFx.buzzer();
-        } else if (last?.type === 'questionar') {
-          soundFx.cardPlayed();
-          setActiveClip('interrogation');
         } else {
           soundFx.cardPlayed();
         }
+        // Não reexibe cartas antigas ao conectar/reconectar; só as jogadas ao vivo
+        if (!firstStateRef.current) {
+          setCardQueue((q) => [...q, ...fresh]);
+        }
       }
       prevCardCountRef.current = state.cardEvents.length;
+      firstStateRef.current = false;
     };
 
     socket.on('tv:state', onTvState);
@@ -880,7 +887,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
     </div>
     </div>
 
-      {tvState.phase === 'trailer' && !showNewspaper && (
+      {tvState.phase === 'trailer' && (
         <FullscreenVideoOverlay
           src="/media/intro-trailer.mp4"
           badge="🎬 ARQUIVO CONFIDENCIAL • TRAILER DE ABERTURA"
@@ -889,6 +896,14 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
           closeLabel="Pular Trailer"
           onEnded={() => emitAck('tv:trailerEnded')}
           onClose={() => emitAck('tv:skipTrailer')}
+        />
+      )}
+
+      {!activeClip && !showNewspaper && cardQueue.length > 0 && (
+        <CardPlayOverlay
+          key={cardQueue[0].id}
+          event={cardQueue[0]}
+          onDone={() => setCardQueue((q) => q.slice(1))}
         />
       )}
 

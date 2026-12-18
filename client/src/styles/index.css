@@ -1336,3 +1336,108 @@ html:has(.tv-viewport), body:has(.tv-viewport) { overflow: hidden; height: 100%;
   .home-folder { max-height: none; }
   .home-title { font-size: clamp(48px, 16vw, 96px); }
 }
+
+/* ============ CARTA JOGADA (animação na TV) ============ */
+.cp-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 45%, rgba(90, 14, 18, 0.78), rgba(3, 2, 3, 0.92) 72%);
+  animation: cpBackdrop var(--cp-dur, 5200ms) ease both;
+  cursor: pointer;
+  overflow: hidden;
+}
+.cp-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.6vh;
+  perspective: 1800px;
+  text-align: center;
+  padding: 0 4vw;
+}
+.cp-actor {
+  font-family: 'Special Elite', monospace;
+  font-size: 4.2vh;
+  color: var(--beige);
+  letter-spacing: 0.06em;
+  animation: cpText 0.5s ease 0.2s both;
+}
+.cp-actor span { color: var(--red-bright); font-weight: 700; }
+.cp-fly {
+  position: relative;
+  animation: cpFly 1.5s cubic-bezier(0.2, 0.8, 0.25, 1) both, cpPulse 1.6s ease-in-out 2.4s 1;
+  filter: drop-shadow(0 3vh 5vh rgba(0, 0, 0, 0.85)) drop-shadow(0 0 4vh rgba(220, 38, 38, 0.35));
+}
+.cp-flip {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  animation: cpTurn 0.9s cubic-bezier(0.45, 0.05, 0.3, 1) 1.3s both;
+}
+.cp-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.cp-back { transform: rotateY(0deg); }
+.cp-front { transform: rotateY(180deg); }
+.cp-shine {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.55) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: cpShine 0.9s ease 2.3s 1 both;
+  pointer-events: none;
+}
+.cp-name {
+  font-family: 'Special Elite', monospace;
+  font-size: 6vh;
+  line-height: 1;
+  color: var(--beige-bright);
+  text-shadow: 0 0 3vh rgba(220, 38, 38, 0.7);
+  animation: cpText 0.6s ease 2.2s both;
+}
+.cp-info {
+  max-width: 70vw;
+  font-weight: 700;
+  font-size: 3.4vh;
+  line-height: 1.3;
+  color: #e6d5b8;
+  animation: cpText 0.6s ease 2.5s both;
+}
+.cp-info.danger { color: #fca5a5; }
+.cp-info.info { color: #fde68a; }
+
+@keyframes cpBackdrop {
+  0% { opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes cpFly {
+  0% { transform: translate3d(0, 90vh, -400px) rotateZ(-18deg) scale(0.4); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: translate3d(0, 0, 0) rotateZ(0deg) scale(1); opacity: 1; }
+}
+@keyframes cpTurn {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(180deg); }
+}
+@keyframes cpPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+@keyframes cpShine {
+  to { transform: translateX(120%); }
+}
+@keyframes cpText {
+  from { opacity: 0; transform: translateY(2vh); }
+  to { opacity: 1; transform: translateY(0); }
+}
