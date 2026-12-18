@@ -1,13 +1,14 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Volume2, VolumeX, Zap, ShieldCheck, Search, Trophy, AlertTriangle, BookOpen, FileText, Play } from 'lucide-react';
-import { PublicCardEvent, TvGameState } from '@shared/types';
+import { GameMode, PublicCardEvent, TvGameState } from '@shared/types';
 import { emitAck, getSocket } from '../socket';
 import { CARDS_CLIENT, ROLE_INFO, ROOMS_CLIENT } from '../data/catalog';
 import { AvatarBadge } from '../components/AvatarBadge';
 import { CrimeDossierCard, REPORT_TAG_META } from '../components/CrimeDossierCard';
 import { CardArtwork, MeetingTableScene } from '../components/GameAssets';
 import { OfficeMapSvg } from '../components/OfficeMapSvg';
+import { FarmMapSvg } from '../components/FarmMapSvg';
 import { TimeRulesEditor } from '../components/TimeRulesEditor';
 import { TutorialModal } from '../components/TutorialModal';
 import { Clipboard } from '../components/Clipboard';
@@ -23,6 +24,7 @@ import { soundFx } from '../audio/soundFx';
 
 interface TvScreenProps {
   initialRoomCode?: string;
+  initialGameMode?: GameMode;
   onNavigate: (path: string) => void;
 }
 
@@ -99,7 +101,7 @@ export function useFitToScreen(ref: React.RefObject<HTMLDivElement | null>) {
   }, [fit]);
 }
 
-export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate }) => {
+export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, initialGameMode = 'firma', onNavigate }) => {
   const shellRef = useRef<HTMLDivElement>(null);
   useFitToScreen(shellRef);
   const [showNewspaper, setShowNewspaper] = useState(false);
@@ -230,13 +232,14 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
     const subscribe = () => {
       emitAck<{ ok: boolean; roomCode?: string; error?: string }>('tv:subscribe', {
         roomCode: knownRoom,
+        gameMode: initialGameMode,
       }).then((res) => {
         if (!res.ok) {
           setError(res.error || 'Não foi possível abrir a sala na TV.');
         } else if (res.roomCode) {
           knownRoom = res.roomCode;
           if (res.roomCode !== initialRoomCode) {
-            window.history.replaceState(null, '', `/tv/${res.roomCode}`);
+            window.history.replaceState(null, '', initialGameMode === 'fazenda' ? `/tv/fazenda/${res.roomCode}` : `/tv/${res.roomCode}`);
           }
         }
       });
@@ -257,7 +260,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('online', onVisible);
     };
-  }, [initialRoomCode]);
+  }, [initialRoomCode, initialGameMode]);
 
   const secondsLeft = useCountdown(tvState?.phaseEndsAt ?? null, tvState?.serverNow ?? Date.now());
   const challengeLeft = useCountdown(
@@ -299,13 +302,13 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
     lobby: 'Recepção — Entrada de Jogadores',
     trailer: 'Transmissão Confidencial — Abertura',
     roles: 'Distribuição de Papéis Secretos',
-    expediente: `Rodada ${tvState.round} • Expediente`,
-    ataque: `Rodada ${tvState.round} • Hora Extra`,
+    expediente: `Rodada ${tvState.round} • ${tvState.gameMode === 'fazenda' ? 'Trabalho na fazenda' : 'Expediente'}`,
+    ataque: `Rodada ${tvState.round} • ${tvState.gameMode === 'fazenda' ? 'Anoitecer na propriedade' : 'Hora Extra'}`,
     plantao: `Rodada ${tvState.round} • Plantão de Notícias`,
     alibi: `Rodada ${tvState.round} • Declaração de Álibis`,
     reuniao: `Rodada ${tvState.round} • Reunião Geral`,
-    votacao: `Rodada ${tvState.round} • Votação do RH`,
-    fim: 'Fim de Expediente!',
+    votacao: `Rodada ${tvState.round} • ${tvState.gameMode === 'fazenda' ? 'Assembleia da fazenda' : 'Votação do RH'}`,
+    fim: tvState.gameMode === 'fazenda' ? 'Fim da colheita!' : 'Fim de Expediente!',
   };
 
   return (
@@ -472,7 +475,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       {/* PHASE: EXPEDIENTE */}
       {tvState.phase === 'expediente' && (
         <div className="tv-map-grid">
-          <OfficeMapSvg blackoutActive={tvState.blackoutActive} maxHeight="calc(70vh / var(--tvz, 1))" />
+          {tvState.gameMode === 'fazenda' ? <FarmMapSvg blackoutActive={tvState.blackoutActive} maxHeight="calc(70vh / var(--tvz, 1))" /> : <OfficeMapSvg blackoutActive={tvState.blackoutActive} maxHeight="calc(70vh / var(--tvz, 1))" />}
           <div className="col-gap">
             <Clipboard title="Fichas dos Agentes" subtitle="Localizações em segredo" stamp="EM CAMPO">
               <div className="player-grid-tv">
@@ -529,9 +532,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       {/* PHASE: PLANTÃO */}
       {tvState.phase === 'plantao' && tvState.plantao && (
         <div className={tvState.plantao.roomId ? 'tv-map-grid' : 'col-gap'}>
-          {tvState.plantao.roomId && (
-            <OfficeMapSvg highlightRoomId={tvState.plantao.roomId} maxHeight="calc(66vh / var(--tvz, 1))" />
-          )}
+          {tvState.plantao.roomId && (tvState.gameMode === 'fazenda' ? <FarmMapSvg highlightRoomId={tvState.plantao.roomId} maxHeight="calc(66vh / var(--tvz, 1))" /> : <OfficeMapSvg highlightRoomId={tvState.plantao.roomId} maxHeight="calc(66vh / var(--tvz, 1))" />)}
           <div className={`news-banner ${tvState.plantao.savedByDoctor || !tvState.plantao.victimId ? 'good' : ''}`}>
             <div className="row-gap" style={{ marginBottom: 12 }}>
               <span

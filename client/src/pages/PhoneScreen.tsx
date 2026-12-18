@@ -25,6 +25,7 @@ import { AvatarBadge } from '../components/AvatarBadge';
 import { CrimeDossierCard, REPORT_TAG_META } from '../components/CrimeDossierCard';
 import { CardArtwork, ItemIcon } from '../components/GameAssets';
 import { OfficeMapSvg } from '../components/OfficeMapSvg';
+import { FarmMapSvg } from '../components/FarmMapSvg';
 import { MinigameModal } from '../components/Minigames';
 import { TimeRulesEditor } from '../components/TimeRulesEditor';
 import { TutorialModal } from '../components/TutorialModal';
@@ -275,6 +276,8 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
   };
 
   // ==================== NOT JOINED YET ====================
+  useEffect(() => { if (playerState?.gameMode === 'fazenda') { setAlibiRoom('casa_principal'); setCardTargetRoom('casa_principal'); } else if (playerState?.gameMode === 'firma') { setAlibiRoom('recepcao'); setCardTargetRoom('recepcao'); } }, [playerState?.gameMode]);
+
   if (!playerState) {
     const takenMap = new Map<AvatarId, string>(
       (lobbyMeta?.takenAvatars ?? []).map((t) => [t.avatar, t.playerName])
@@ -296,7 +299,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
             </button>
           </div>
           <div style={{ textAlign: 'center' }}>
-            <h1 style={{ fontSize: 28 }}>Entrar na Firma</h1>
+            <h1 style={{ fontSize: 28 }}>Entrar na Investigação</h1>
           </div>
 
           {error && <p className="error-inline">{error}</p>}
@@ -430,6 +433,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
   const roleInfo = playerState.role ? ROLE_INFO[playerState.role] : null;
   const isAssassin = playerState.role === 'assassin';
   const isGhost = !playerState.self.alive;
+  const activeRoomList = ROOM_LIST_CLIENT.filter((room) => playerState.gameMode === 'fazenda' ? room.id.startsWith('casa_') || ['celeiro','estabulos','moinho','plantacoes','pomar','poco','lago'].includes(room.id) : ['recepcao','copa','ti','rh','arquivo','almoxarifado','diretoria','reuniao'].includes(room.id));
   const currentRoom = playerState.currentRoomId ? ROOMS_CLIENT[playerState.currentRoomId] : null;
   const aliveOthers = playerState.players.filter((p) => p.alive && p.id !== playerState.selfId);
 
@@ -445,7 +449,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
             </div>
             <div className="row-wrap" style={{ gap: 4 }}>
               <span className="pill" style={{ fontSize: 11, padding: '2px 7px' }}>
-                Sala {playerState.roomCode}
+                {playerState.gameMode === 'fazenda' ? 'Fazenda' : 'Firma'} • Sala {playerState.roomCode}
               </span>
               {roleInfo && (
                 <span
@@ -668,7 +672,9 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
             <div className="col-gap">
               <div className="cartoon-box col-gap" style={{ padding: 10 }}>
                 <strong style={{ fontSize: 14 }}>Toque em um cômodo para entrar:</strong>
-                <OfficeMapSvg
+                {playerState.gameMode === 'fazenda' ? (
+                  <FarmMapSvg compact selectedRoomId={playerState.currentRoomId} onSelectRoom={(rid) => runAction('player:selectRoom', { roomId: rid })} blackoutActive={playerState.blackoutActive} />
+                ) : <OfficeMapSvg
                   compact
                   selectedRoomId={playerState.currentRoomId}
                   onSelectRoom={(rid) => runAction('player:selectRoom', { roomId: rid })}
@@ -676,7 +682,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                   isAssassin={isAssassin}
                   isGhost={isGhost}
                   blackoutActive={playerState.blackoutActive}
-                />
+                />}
               </div>
 
               {currentRoom && (
@@ -1160,7 +1166,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                   onChange={(e) => setAlibiRoom(e.target.value as RoomId)}
                   style={{ marginTop: 4 }}
                 >
-                  {ROOM_LIST_CLIENT.map((r) => (
+                  {activeRoomList.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.name}
                     </option>

@@ -6,7 +6,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import cors from 'cors';
 import { Server, Socket } from 'socket.io';
-import { AvatarId, CaseReportTag, GameRules, ItemId, RoomId } from '../../shared/types.js';
+import { AvatarId, CaseReportTag, GameMode, GameRules, ItemId, RoomId } from '../../shared/types.js';
 import { GameRoom } from './gameEngine.js';
 import { getMatchHistory, saveMatchRecord } from './matchHistoryStore.js';
 
@@ -146,7 +146,8 @@ app.get('/api/health', (_req, res) => {
 app.post('/api/rooms', (req, res) => {
   const code = generateRoomCode(new Set(rooms.keys()));
   const joinBase = getJoinUrlBase(req.headers.host);
-  const room = new GameRoom(code, joinBase, () => broadcastRoomState(code));
+  const gameMode: GameMode = req.body?.gameMode === 'fazenda' ? 'fazenda' : 'firma';
+  const room = new GameRoom(code, joinBase, () => broadcastRoomState(code), gameMode);
   rooms.set(code, room);
   res.json({ roomCode: code, joinUrl: `${joinBase}/play/${code}` });
 });
@@ -162,7 +163,7 @@ app.get('/api/rooms/:code', (req, res) => {
 });
 
 io.on('connection', (socket: Socket) => {
-  socket.on('tv:subscribe', (payload: { roomCode?: string }, ack?: (res: any) => void) => {
+  socket.on('tv:subscribe', (payload: { roomCode?: string; gameMode?: GameMode }, ack?: (res: any) => void) => {
     const rawCode = payload?.roomCode?.trim().toUpperCase();
     const joinBase = getJoinUrlBase(socket.handshake.headers.host);
 
@@ -172,7 +173,8 @@ io.on('connection', (socket: Socket) => {
       room.setJoinUrlBase(joinBase);
     } else if (!rawCode) {
       const newCode = generateRoomCode(new Set(rooms.keys()));
-      room = new GameRoom(newCode, joinBase, () => broadcastRoomState(newCode));
+      const gameMode: GameMode = payload?.gameMode === 'fazenda' ? 'fazenda' : 'firma';
+      room = new GameRoom(newCode, joinBase, () => broadcastRoomState(newCode), gameMode);
       rooms.set(newCode, room);
     } else {
       ack?.({ ok: false, error: 'Sala não encontrada.' });
