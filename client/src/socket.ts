@@ -10,7 +10,9 @@ export function getSocket(): Socket {
       autoConnect: true,
       reconnection: true,
       reconnectionAttempts: Infinity,
-      reconnectionDelay: 800,
+      reconnectionDelay: 500,
+      reconnectionDelayMax: 3000,
+      timeout: 20000,
     });
   }
   return socketInstance;

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { BookOpen, FileText, Lock, MessageSquare, X } from 'lucide-react';
 import {
   AVATAR_LIST,
@@ -30,6 +30,7 @@ import { TimeRulesEditor } from '../components/TimeRulesEditor';
 import { TutorialModal } from '../components/TutorialModal';
 import { soundFx } from '../audio/soundFx';
 
+const LAST_ROOM_KEY = 'project_assassin_last_room';
 const TUTORIAL_SEEN_KEY = 'rf_tutorial_seen_v1';
 
 interface PhoneScreenProps {
@@ -39,6 +40,7 @@ interface PhoneScreenProps {
 
 export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => {
   const [roomCode, setRoomCode] = useState((initialRoomCode || '').toUpperCase());
+  const playerRoomRef = useRef<string>('');
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState<AvatarId>('avatar_1');
   const [lobbyMeta, setLobbyMeta] = useState<LobbyRoomMeta | null>(null);
@@ -109,6 +111,15 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
     const onPlayerState = (st: PlayerGameState) => {
       setPlayerState(st);
       setRoomCode(st.roomCode);
+      playerRoomRef.current = st.roomCode;
+      if (st.playerToken) {
+        savePlayerToken(st.roomCode, st.playerToken);
+        try {
+          localStorage.setItem(LAST_ROOM_KEY, st.roomCode);
+        } catch {
+          // ignore
+        }
+      }
       if (st.currentRoomId && st.phase === 'alibi') {
         setAlibiRoom(st.currentRoomId);
       }
@@ -120,26 +131,52 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
     socket.on('player:state', onPlayerState);
     socket.on('lobby:meta', onLobbyMeta);
 
-    if (initialRoomCode) {
-      const code = initialRoomCode.toUpperCase();
-      const savedToken = loadPlayerToken(code);
-      if (savedToken) {
-        emitAck<{ ok: boolean; state?: PlayerGameState }>('player:reconnect', {
-          roomCode: code,
-          playerToken: savedToken,
-        }).then((res) => {
-          if (res.ok && res.state) {
-            setPlayerState(res.state);
-          } else {
-            clearPlayerToken(code);
-          }
-        });
+    // Reautentica o jogador no servidor (usado ao abrir a página e a CADA reconexão do socket)
+    const reauth = () => {
+      let code = playerRoomRef.current || initialRoomCode || '';
+      if (!code) {
+        try {
+          code = localStorage.getItem(LAST_ROOM_KEY) || '';
+        } catch {
+          code = '';
+        }
       }
-    }
+      code = code.toUpperCase();
+      if (!code) return;
+      const savedToken = loadPlayerToken(code);
+      if (!savedToken) return;
+      emitAck<{ ok: boolean; state?: PlayerGameState; error?: string }>('player:reconnect', {
+        roomCode: code,
+        playerToken: savedToken,
+      }).then((res) => {
+        if (res?.ok && res.state) {
+          setPlayerState(res.state);
+        } else if (res && !res.ok) {
+          clearPlayerToken(code);
+        }
+      });
+    };
+
+    // Celular bloqueado/app em segundo plano derruba o websocket: ao voltar, reconecta na hora
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!socket.connected) socket.connect();
+      else reauth();
+    };
+
+    socket.on('connect', reauth);
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onVisible);
+    window.addEventListener('focus', onVisible);
+    if (socket.connected) reauth();
 
     return () => {
       socket.off('player:state', onPlayerState);
       socket.off('lobby:meta', onLobbyMeta);
+      socket.off('connect', reauth);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onVisible);
+      window.removeEventListener('focus', onVisible);
     };
   }, [initialRoomCode]);
 

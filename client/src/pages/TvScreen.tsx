@@ -217,18 +217,38 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
     };
 
     socket.on('tv:state', onTvState);
-    emitAck<{ ok: boolean; roomCode?: string; error?: string }>('tv:subscribe', {
-      roomCode: initialRoomCode,
-    }).then((res) => {
-      if (!res.ok) {
-        setError(res.error || 'Não foi possível abrir a sala na TV.');
-      } else if (res.roomCode && res.roomCode !== initialRoomCode) {
-        window.history.replaceState(null, '', `/tv/${res.roomCode}`);
-      }
-    });
+
+    // Assina a sala (e reassina a CADA reconexão: o servidor esquece o socket antigo)
+    let knownRoom = initialRoomCode;
+    const subscribe = () => {
+      emitAck<{ ok: boolean; roomCode?: string; error?: string }>('tv:subscribe', {
+        roomCode: knownRoom,
+      }).then((res) => {
+        if (!res.ok) {
+          setError(res.error || 'Não foi possível abrir a sala na TV.');
+        } else if (res.roomCode) {
+          knownRoom = res.roomCode;
+          if (res.roomCode !== initialRoomCode) {
+            window.history.replaceState(null, '', `/tv/${res.roomCode}`);
+          }
+        }
+      });
+    };
+    const onConnect = () => subscribe();
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!socket.connected) socket.connect();
+    };
+    socket.on('connect', onConnect);
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onVisible);
+    if (socket.connected) subscribe();
 
     return () => {
       socket.off('tv:state', onTvState);
+      socket.off('connect', onConnect);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onVisible);
     };
   }, [initialRoomCode]);
 

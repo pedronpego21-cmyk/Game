@@ -51,7 +51,26 @@ const io = new Server(server, {
     origin: '*',
     methods: ['GET', 'POST'],
   },
+  // Pings mais frequentes mantêm a conexão viva em proxies (Render) e toleram oscilações de Wi-Fi/4G
+  pingInterval: 10000,
+  pingTimeout: 30000,
+  // Ao reconectar rápido, o socket.io recupera a sessão e mensagens perdidas
+  connectionStateRecovery: { maxDisconnectionDuration: 2 * 60 * 1000, skipMiddlewares: true },
 });
+
+// Tempo de tolerância antes de marcar um jogador como offline (evita "piscar" em quedas curtas)
+const DISCONNECT_GRACE_MS = 8000;
+const pendingDisconnects = new Map<string, NodeJS.Timeout>();
+
+function playerHasLiveSocket(roomCode: string, playerId: string, exceptSocketId?: string): boolean {
+  for (const [sid, m] of socketMeta.entries()) {
+    if (sid === exceptSocketId) continue;
+    if (m.kind === 'player' && m.roomCode === roomCode && m.playerId === playerId && io.sockets.sockets.has(sid)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 const rooms = new Map<string, GameRoom>();
 const socketMeta = new Map<
@@ -406,11 +425,23 @@ io.on('connection', (socket: Socket) => {
 
   socket.on('disconnect', () => {
     const meta = socketMeta.get(socket.id);
-    if (meta && meta.kind === 'player' && meta.playerId) {
-      const room = rooms.get(meta.roomCode);
-      room?.disconnectPlayer(meta.playerId);
-    }
     socketMeta.delete(socket.id);
+    if (meta && meta.kind === 'player' && meta.playerId) {
+      const { roomCode, playerId } = meta;
+      // Se o jogador já reconectou em outro socket (conexão nova), não marca como offline
+      if (playerHasLiveSocket(roomCode, playerId)) return;
+      const key = `${roomCode}:${playerId}`;
+      const prev = pendingDisconnects.get(key);
+      if (prev) clearTimeout(prev);
+      pendingDisconnects.set(
+        key,
+        setTimeout(() => {
+          pendingDisconnects.delete(key);
+          if (playerHasLiveSocket(roomCode, playerId)) return;
+          rooms.get(roomCode)?.disconnectPlayer(playerId);
+        }, DISCONNECT_GRACE_MS)
+      );
+    }
   });
 });
 
