@@ -239,7 +239,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, initialGame
         } else if (res.roomCode) {
           knownRoom = res.roomCode;
           if (res.roomCode !== initialRoomCode) {
-            window.history.replaceState(null, '', `/tv/${res.roomCode}`);
+            window.history.replaceState(null, '', initialGameMode === 'fazenda' ? `/tv/fazenda/${res.roomCode}` : `/tv/${res.roomCode}`);
           }
         }
       });
