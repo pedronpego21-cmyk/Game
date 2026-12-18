@@ -1441,3 +1441,216 @@ html:has(.tv-viewport), body:has(.tv-viewport) { overflow: hidden; height: 100%;
   from { opacity: 0; transform: translateY(2vh); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* ============ TRAILER DENTRO DO JORNAL (estilo Profeta Diário) ============ */
+.nt-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 40%, rgba(60, 12, 14, 0.92), rgba(3, 2, 3, 0.99) 72%);
+}
+.nt-stage {
+  --nt-w: min(94vw, 142vh);
+  position: relative;
+  perspective: 2200px;
+  width: var(--nt-w);
+}
+.nt-spin {
+  width: 100%;
+  animation: ntSpinIn 1.6s cubic-bezier(0.15, 0.7, 0.25, 1) both;
+}
+.nt-paper {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9.6;
+  padding: calc(var(--nt-w) * 0.018) calc(var(--nt-w) * 0.022);
+  color: #1c1812;
+  font-family: 'Courier Prime', monospace;
+  overflow: hidden;
+  transform: rotate(-0.6deg);
+  background:
+    radial-gradient(ellipse at 25% 15%, rgba(255, 255, 255, 0.4), transparent 55%),
+    radial-gradient(ellipse at 85% 95%, rgba(120, 85, 30, 0.35), transparent 60%),
+    repeating-linear-gradient(0deg, rgba(90, 70, 30, 0.05) 0 2px, transparent 2px 5px),
+    #e9dcba;
+  box-shadow:
+    inset 0 0 6vh rgba(110, 80, 30, 0.55),
+    0 3vh 6vh rgba(0, 0, 0, 0.85);
+}
+.nt-masthead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1vw;
+  text-align: center;
+}
+.nt-masthead h1 {
+  flex: 1;
+  margin: 0;
+  font-family: 'Special Elite', 'Courier Prime', monospace;
+  font-size: calc(var(--nt-w) * 0.037);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: #14100b;
+}
+.nt-flag {
+  font-size: calc(var(--nt-w) * 0.0105);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  padding: 0.35vh 0.8vw;
+  border: 2px solid #7f1d1d;
+  color: #7f1d1d;
+  white-space: nowrap;
+}
+.nt-dateline {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.8vh;
+  padding: 0.4vh 0;
+  border-top: 1px solid #1c1812;
+  border-bottom: 1px solid #1c1812;
+  font-size: calc(var(--nt-w) * 0.0085);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.nt-rule { border-top: 3px double #1c1812; margin: 0.8vh 0 1vh; }
+.nt-headline {
+  margin: 0;
+  color: #120e09;
+  text-align: center;
+  font-family: 'Bebas Neue', 'Special Elite', sans-serif;
+  font-size: calc(var(--nt-w) * 0.062);
+  line-height: 0.95;
+  letter-spacing: 0.02em;
+  color: #120e09;
+}
+.nt-subhead {
+  margin: 0.6vh 0 1.2vh;
+  text-align: center;
+  font-size: calc(var(--nt-w) * 0.0118);
+  font-style: italic;
+  font-weight: 700;
+  color: #1c1812;
+}
+.nt-body {
+  display: grid;
+  grid-template-columns: 1fr 2.6fr 1fr;
+  gap: calc(var(--nt-w) * 0.014);
+  align-items: start;
+}
+.nt-side { display: flex; flex-direction: column; gap: 1.2vh; min-width: 0; }
+.nt-col { display: flex; flex-direction: column; gap: calc(var(--nt-w) * 0.0085); }
+.nt-line { height: calc(var(--nt-w) * 0.0062); background: rgba(28, 24, 18, 0.55); border-radius: 2px; }
+.nt-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5vh;
+  padding: 1vh 0.8vw;
+  border: 3px double #1c1812;
+  text-align: center;
+  font-size: calc(var(--nt-w) * 0.0095);
+  font-weight: 700;
+}
+.nt-box strong { letter-spacing: 0.14em; color: #7f1d1d; }
+.nt-box.invert { background: #1c1812; color: #e9dcba; }
+.nt-box.invert strong { color: #fca5a5; }
+.nt-photo { margin: 0; min-width: 0; }
+.nt-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border: calc(var(--nt-w) * 0.0045) solid #14100b;
+  outline: 1px solid rgba(20, 16, 11, 0.6);
+  outline-offset: calc(var(--nt-w) * 0.004);
+  overflow: hidden;
+}
+/* Foto de jornal "mágica": preto e branco envelhecido, mas em movimento */
+.nt-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  filter: grayscale(1) sepia(0.45) contrast(1.15) brightness(0.95);
+  animation: ntFlicker 5s steps(1) infinite;
+}
+.nt-halftone {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(rgba(0, 0, 0, 0.28) 28%, transparent 30%) 0 0 / 4px 4px;
+  mix-blend-mode: multiply;
+}
+.nt-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(40, 25, 5, 0.7) 100%);
+}
+.nt-rec {
+  position: absolute;
+  top: 1.2vh;
+  left: 1vw;
+  display: flex;
+  align-items: center;
+  gap: 0.4vw;
+  font-size: calc(var(--nt-w) * 0.0095);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #f4e8d1;
+  text-shadow: 0 1px 3px #000;
+}
+.nt-rec i {
+  width: calc(var(--nt-w) * 0.0085);
+  height: calc(var(--nt-w) * 0.0085);
+  border-radius: 50%;
+  background: #dc2626;
+  animation: ntBlink 1.2s steps(1) infinite;
+}
+.nt-bar { height: 3px; margin-top: 0.7vh; background: rgba(28, 24, 18, 0.25); }
+.nt-bar-fill { height: 100%; background: #7f1d1d; transition: width 0.3s linear; }
+.nt-photo figcaption {
+  margin-top: 0.6vh;
+  text-align: center;
+  font-size: calc(var(--nt-w) * 0.0095);
+  font-style: italic;
+}
+.nt-controls {
+  position: fixed;
+  right: 2vw;
+  bottom: 2vh;
+  display: flex;
+  gap: 10px;
+  z-index: 2;
+  animation: ntFade 0.6s ease 1.8s both;
+}
+
+@keyframes ntSpinIn {
+  0% { transform: translate3d(0, 20vh, -2200px) rotateZ(-720deg) scale(0.05); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate3d(0, 0, 0) rotateZ(0deg) scale(1); opacity: 1; }
+}
+@keyframes ntFlicker {
+  0%, 100% { opacity: 1; }
+  47% { opacity: 1; }
+  48% { opacity: 0.88; }
+  49% { opacity: 1; }
+}
+@keyframes ntBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.15; }
+}
+@keyframes ntFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nt-spin { animation-duration: 0.01s; }
+  .nt-video, .nt-rec i { animation: none; }
+}
