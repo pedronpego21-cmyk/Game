@@ -8,6 +8,7 @@ import cors from 'cors';
 import { Server, Socket } from 'socket.io';
 import { AvatarId, CaseReportTag, GameRules, ItemId, RoomId } from '../../shared/types.js';
 import { GameRoom } from './gameEngine.js';
+import { getMatchHistory, saveMatchRecord } from './matchHistoryStore.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -100,6 +101,13 @@ function broadcastRoomState(roomCode: string): void {
   const room = rooms.get(roomCode);
   if (!room) return;
 
+  const matchRecord = room.getMatchHistoryRecord();
+  if (matchRecord) {
+    void saveMatchRecord(matchRecord).catch((error) => {
+      console.error('Não foi possível salvar o histórico da partida:', error);
+    });
+  }
+
   const tvState = room.getTvState();
   const lobbyMeta = room.getLobbyMeta();
   for (const [socketId, meta] of socketMeta.entries()) {
@@ -119,6 +127,17 @@ function broadcastRoomState(roomCode: string): void {
     }
   }
 }
+
+app.get('/api/history', async (req, res) => {
+  try {
+    const parsedLimit = Number.parseInt(String(req.query.limit ?? '100'), 10);
+    const limit = Number.isFinite(parsedLimit) ? Math.min(200, Math.max(1, parsedLimit)) : 100;
+    res.json(await getMatchHistory(limit));
+  } catch (error) {
+    console.error('Erro ao consultar histórico de partidas:', error);
+    res.status(500).json({ error: 'Não foi possível consultar o histórico de partidas.' });
+  }
+});
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, lanIp: getLanIp(), port: PORT });
