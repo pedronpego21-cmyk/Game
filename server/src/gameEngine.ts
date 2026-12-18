@@ -1451,7 +1451,7 @@ export class GameRoom {
         (r) => !r.lockedBy || !bot.alive || bot.role === 'assassin' || bot.inventory.includes(r.lockedBy)
       );
       const chosenRoom =
-        accessibleRooms[Math.floor(Math.random() * accessibleRooms.length)] ?? ROOMS.recepcao;
+        accessibleRooms[Math.floor(Math.random() * accessibleRooms.length)] ?? this.roomList[0];
       bot.currentRoomId = chosenRoom.id;
       bot.currentAction = `Trabalhando em ${chosenRoom.name}`;
       if (bot.alive) {
