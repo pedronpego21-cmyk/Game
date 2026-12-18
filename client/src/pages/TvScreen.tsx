@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Volume2, VolumeX, Zap, ShieldCheck, Search, Trophy, AlertTriangle, BookOpen, FileText, Play } from 'lucide-react';
 import { TvGameState } from '@shared/types';
@@ -52,20 +52,55 @@ function formatTime(sec: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
-/** Ajusta o zoom da interface conforme a largura da TV (base: 1400px). */
-function useTvZoom(): number {
-  const calc = () => Math.min(2.6, Math.max(1, window.innerWidth / 1400));
-  const [zoom, setZoom] = useState(calc);
+/**
+ * Ajusta a escala da interface para caber INTEIRA na tela da TV (sem rolagem).
+ * Escolhe a maior escala em que o conteúdo ainda cabe na altura da janela.
+ */
+export function useFitToScreen(ref: React.RefObject<HTMLDivElement | null>) {
+  const zRef = useRef(1);
+
+  const fit = React.useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const MAX = Math.min(2.4, Math.max(1, vw / 1300));
+    const MIN = 0.4;
+    const apply = (z: number) => {
+      el.style.setProperty('--tvz', String(z));
+      el.style.width = `${vw / z}px`;
+      el.style.transform = `scale(${z})`;
+      return el.offsetHeight * z;
+    };
+    const fits = (z: number) => apply(z) <= vh - 2;
+    let z = Math.min(MAX, Math.max(MIN, zRef.current));
+    if (fits(z)) {
+      while (z < MAX && fits(Math.min(MAX, z + 0.04))) z = Math.min(MAX, z + 0.04);
+    } else {
+      while (z > MIN && !fits(z)) z -= 0.04;
+    }
+    z = Math.max(MIN, z);
+    apply(z);
+    zRef.current = z;
+  }, [ref]);
+
+  useLayoutEffect(() => {
+    fit();
+  });
+
   useEffect(() => {
-    const onResize = () => setZoom(calc());
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-  return zoom;
+    window.addEventListener('resize', fit);
+    const id = window.setInterval(fit, 1500); // pega imagens/fontes carregando
+    return () => {
+      window.removeEventListener('resize', fit);
+      window.clearInterval(id);
+    };
+  }, [fit]);
 }
 
 export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate }) => {
-  const tvZoom = useTvZoom();
+  const shellRef = useRef<HTMLDivElement>(null);
+  useFitToScreen(shellRef);
   const [showNewspaper, setShowNewspaper] = useState(false);
   const [tvState, setTvState] = useState<TvGameState | null>(null);
   const [error, setError] = useState('');
@@ -210,7 +245,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
 
   if (error) {
     return (
-      <div className="tv-shell" style={{ alignItems: 'center', justifyContent: 'center', zoom: tvZoom }}>
+      <div className="tv-shell" style={{ alignItems: 'center', justifyContent: 'center' }}>
         <div className="cartoon-box col-gap" style={{ maxWidth: 520, textAlign: 'center', padding: 28 }}>
           <h2 style={{ fontSize: 32 }}>Ops!</h2>
           <p style={{ fontSize: 20 }}>{error}</p>
@@ -224,7 +259,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
 
   if (!tvState) {
     return (
-      <div className="tv-shell" style={{ alignItems: 'center', justifyContent: 'center', zoom: tvZoom }}>
+      <div className="tv-shell" style={{ alignItems: 'center', justifyContent: 'center' }}>
         <div className="cartoon-box" style={{ fontSize: 22, padding: 28 }}>Conectando ao escritório...</div>
       </div>
     );
@@ -247,9 +282,11 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
   };
 
   return (
+    <>
+    <div className={`tv-viewport ${tvState.blackoutActive && tvState.phase === 'expediente' ? 'blackout' : ''}`}>
     <div
+      ref={shellRef}
       className={`tv-shell ${tvState.blackoutActive && tvState.phase === 'expediente' ? 'blackout' : ''}`}
-      style={{ zoom: tvZoom }}
     >
       {/* Top Bar */}
       <div className="tv-topbar">
@@ -394,19 +431,6 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
         </div>
       )}
 
-      {/* PHASE: TRAILER */}
-      {tvState.phase === 'trailer' && !showNewspaper && (
-        <FullscreenVideoOverlay
-          src="/media/intro-trailer.mp4"
-          badge="🎬 ARQUIVO CONFIDENCIAL • TRAILER DE ABERTURA"
-          title="Reunião da Firma — Abertura"
-          muted={muted}
-          closeLabel="Pular Trailer"
-          onEnded={() => emitAck('tv:trailerEnded')}
-          onClose={() => emitAck('tv:skipTrailer')}
-        />
-      )}
-
       {/* PHASE: ROLES */}
       {tvState.phase === 'roles' && (
         <div className="cartoon-box" style={{ textAlign: 'center', padding: 56 }}>
@@ -421,7 +445,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       {/* PHASE: EXPEDIENTE */}
       {tvState.phase === 'expediente' && (
         <div className="tv-map-grid">
-          <OfficeMapSvg blackoutActive={tvState.blackoutActive} maxHeight="74vh" />
+          <OfficeMapSvg blackoutActive={tvState.blackoutActive} maxHeight="calc(70vh / var(--tvz, 1))" />
           <div className="col-gap">
             <Clipboard title="Fichas dos Agentes" subtitle="Localizações em segredo" stamp="EM CAMPO">
               <div className="player-grid-tv">
@@ -479,7 +503,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       {tvState.phase === 'plantao' && tvState.plantao && (
         <div className={tvState.plantao.roomId ? 'tv-map-grid' : 'col-gap'}>
           {tvState.plantao.roomId && (
-            <OfficeMapSvg highlightRoomId={tvState.plantao.roomId} maxHeight="70vh" />
+            <OfficeMapSvg highlightRoomId={tvState.plantao.roomId} maxHeight="calc(66vh / var(--tvz, 1))" />
           )}
           <div className={`news-banner ${tvState.plantao.savedByDoctor || !tvState.plantao.victimId ? 'good' : ''}`}>
             <div className="row-gap" style={{ marginBottom: 12 }}>
@@ -578,7 +602,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
           )}
 
           <div className="tv-map-grid">
-            <MeetingTableScene title="REUNIÃO DA FIRMA" maxHeight="70vh" />
+            <MeetingTableScene title="REUNIÃO DA FIRMA" maxHeight="calc(66vh / var(--tvz, 1))" />
             <div className="col-gap">
               {/* Quadro de Álibis */}
               <div className="cartoon-box col-gap">
@@ -722,7 +746,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       {/* PHASE: VOTAÇÃO */}
       {tvState.phase === 'votacao' && (
         <div className="tv-map-grid">
-          <MeetingTableScene title="VOTAÇÃO DO RH" maxHeight="70vh" />
+          <MeetingTableScene title="VOTAÇÃO DO RH" maxHeight="calc(66vh / var(--tvz, 1))" />
           <div className="cartoon-box col-gap">
             {!tvState.voteResult ? (
               <Clipboard title="🗳️ Votação Aberta nos Celulares" subtitle="Cada ficha é um suspeito" stamp="URNA ABERTA">
@@ -833,6 +857,21 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
         </div>
       )}
 
+    </div>
+    </div>
+
+      {tvState.phase === 'trailer' && !showNewspaper && (
+        <FullscreenVideoOverlay
+          src="/media/intro-trailer.mp4"
+          badge="🎬 ARQUIVO CONFIDENCIAL • TRAILER DE ABERTURA"
+          title="Reunião da Firma — Abertura"
+          muted={muted}
+          closeLabel="Pular Trailer"
+          onEnded={() => emitAck('tv:trailerEnded')}
+          onClose={() => emitAck('tv:skipTrailer')}
+        />
+      )}
+
       {activeClip && (
         <EventClipOverlay
           clipKey={activeClip}
@@ -850,6 +889,6 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       )}
 
       <TutorialModal open={showTutorial} onClose={() => setShowTutorial(false)} />
-    </div>
+    </>
   );
 };
