@@ -227,6 +227,40 @@ export interface VerifyItemResult {
   round: number;
 }
 
+export interface NightStatHighlight {
+  playerId: string;
+  name: string;
+  avatar: AvatarId;
+  value: number;
+  detail: string;
+}
+
+export interface NightStats {
+  /** Assassino que passou mais "limpo" pelas votações. */
+  bestLiar: NightStatHighlight | null;
+  /** Quem mais votou em assassinos de verdade. */
+  sharpestEye: NightStatHighlight | null;
+  /** Inocente que mais recebeu votos. */
+  unjustlyVoted: NightStatHighlight | null;
+  /** Quem mais concluiu quests. */
+  questMvp: NightStatHighlight | null;
+  rounds: number;
+  votingRounds: number;
+}
+
+export interface GhostWhisper {
+  id: string;
+  round: number;
+  text: string;
+  createdAt: number;
+}
+
+export interface GhostPowers {
+  isGhost: boolean;
+  canWhisper: boolean;
+  canHaunt: boolean;
+}
+
 export interface TvGameState {
   roomCode: string;
   joinUrl: string;
@@ -256,6 +290,8 @@ export interface TvGameState {
   winner: 'employees' | 'assassins' | null;
   winReason: string | null;
   revealedRoles: Record<string, Role> | null;
+  hauntedRooms: RoomId[];
+  stats: NightStats | null;
   serverNow: number;
 }
 
@@ -305,6 +341,10 @@ export interface PlayerGameState {
   winReason: string | null;
   revealedRoles: Record<string, Role> | null;
   blackoutActive: boolean;
+  ghostPowers: GhostPowers;
+  ghostWhispers: GhostWhisper[];
+  hauntedRooms: RoomId[];
+  stats: NightStats | null;
   serverNow: number;
 }
 

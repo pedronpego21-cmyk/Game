@@ -25,6 +25,9 @@ import { AvatarBadge } from '../components/AvatarBadge';
 import { CrimeDossierCard, REPORT_TAG_META } from '../components/CrimeDossierCard';
 import { CardArtwork, ItemIcon } from '../components/GameAssets';
 import { OfficeMapSvg } from '../components/OfficeMapSvg';
+import { GhostPanel, GhostWhispersInbox } from '../components/GhostPanel';
+import { NightStatsPanel } from '../components/NightStatsPanel';
+import { ShareInvite } from '../components/ShareInvite';
 import { MinigameModal } from '../components/Minigames';
 import { TimeRulesEditor } from '../components/TimeRulesEditor';
 import { TutorialModal } from '../components/TutorialModal';
@@ -500,10 +503,14 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
         <div className="cartoon-box" style={{ background: '#171415', borderColor: '#52525b', padding: 10 }}>
           <strong>👻 Você foi afastado(a) e virou Fantasma!</strong>
           <div style={{ fontSize: 13, fontWeight: 700, color: '#b8a68a' }}>
-            Continue fazendo suas quests para ajudar os colegas, mas você não pode falar nem votar.
+            Continue fazendo suas quests para ajudar os colegas. Você não vota, mas pode cochichar dicas
+            anônimas e assombrar cômodos.
           </div>
         </div>
       )}
+
+      {isGhost && <GhostPanel playerState={playerState} runAction={runAction} />}
+      <GhostWhispersInbox playerState={playerState} />
 
       {/* ==================== LOBBY ==================== */}
       {playerState.phase === 'lobby' && (
@@ -530,6 +537,17 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
             >
               <Lock size={14} /> Trocar Personagem / Sair do Lobby
             </button>
+          </div>
+
+          <div className="cartoon-box col-gap">
+            <h3>📨 Convidar mais gente</h3>
+            <p style={{ margin: 0, color: '#b8a68a', fontWeight: 700, fontSize: 13 }}>
+              Sala <strong>{playerState.roomCode}</strong>. Manda o link no WhatsApp, inclusive para quem joga de longe.
+            </p>
+            <ShareInvite
+              joinUrl={`${window.location.origin}/play/${playerState.roomCode}`}
+              roomCode={playerState.roomCode}
+            />
           </div>
 
           {playerState.self.isHost && (
@@ -1378,23 +1396,46 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
 
       {/* ==================== FIM ==================== */}
       {playerState.phase === 'fim' && (
-        <div className="cartoon-box col-gap" style={{ textAlign: 'center' }}>
-          <h2>
-            {playerState.winner === 'employees'
-              ? '🏆 Vitória dos Funcionários!'
-              : '🔪 Vitória dos Assassinos!'}
-          </h2>
-          <p style={{ fontWeight: 700 }}>{playerState.winReason}</p>
-          {playerState.self.isHost && (
-            <button
-              type="button"
-              className="btn-success"
-              style={{ padding: 14, fontSize: 17 }}
-              onClick={() => runAction('host:playAgain')}
-            >
-              🔄 Jogar de Novo
-            </button>
-          )}
+        <div className="col-gap">
+          <div className="cartoon-box col-gap" style={{ textAlign: 'center' }}>
+            <h2>
+              {playerState.winner === 'employees'
+                ? '🏆 Vitória dos Funcionários!'
+                : '🔪 Vitória dos Assassinos!'}
+            </h2>
+            <p style={{ fontWeight: 700 }}>{playerState.winReason}</p>
+            {playerState.role && roleInfo && (
+              <p style={{ margin: 0, fontSize: 13, color: '#b8a68a', fontWeight: 700 }}>
+                Seu cargo nesta partida: <strong style={{ color: roleInfo.color }}>{roleInfo.title}</strong>
+              </p>
+            )}
+            {playerState.self.isHost ? (
+              <>
+                <button
+                  type="button"
+                  className="btn-success"
+                  style={{ padding: 14, fontSize: 17 }}
+                  onClick={() => runAction('host:rematch')}
+                >
+                  🔄 Jogar de Novo (mesmo grupo)
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  style={{ padding: 10, fontSize: 14 }}
+                  onClick={() => runAction('host:playAgain')}
+                >
+                  🏠 Voltar ao Lobby (ajustar sala)
+                </button>
+              </>
+            ) : (
+              <p style={{ margin: 0, fontSize: 13, color: '#b8a68a', fontWeight: 700 }}>
+                O Anfitrião decide se vocês jogam de novo. Todo mundo continua na sala!
+              </p>
+            )}
+          </div>
+
+          <NightStatsPanel stats={playerState.stats} />
         </div>
       )}
 

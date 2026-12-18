@@ -342,6 +342,44 @@ io.on('connection', (socket: Socket) => {
     withPlayerRoom((room, pid) => room.playAgain(pid), ack)
   );
 
+  socket.on('host:rematch', (_payload, ack) =>
+    withPlayerRoom((room, pid) => room.rematch(pid), ack)
+  );
+
+  const withTvRoom = (
+    handler: (room: GameRoom) => { ok: boolean; error?: string },
+    ack?: (res: any) => void
+  ) => {
+    const meta = socketMeta.get(socket.id);
+    if (!meta || meta.kind !== 'tv') {
+      ack?.({ ok: false, error: 'Apenas a tela da TV pode usar este canal.' });
+      return;
+    }
+    const room = rooms.get(meta.roomCode);
+    if (!room) {
+      ack?.({ ok: false, error: 'Sala não encontrada.' });
+      return;
+    }
+    ack?.(handler(room));
+  };
+
+  socket.on('tv:rematch', (_payload, ack) => withTvRoom((room) => room.rematchFromTv(), ack));
+
+  socket.on('tv:backToLobby', (_payload, ack) =>
+    withTvRoom((room) => room.backToLobbyFromTv(), ack)
+  );
+
+  socket.on('ghost:whisper', (payload: { targetId: string; text: string }, ack) =>
+    withPlayerRoom(
+      (room, pid) => room.ghostWhisper(pid, payload?.targetId, String(payload?.text ?? '')),
+      ack
+    )
+  );
+
+  socket.on('ghost:haunt', (payload: { roomId: RoomId }, ack) =>
+    withPlayerRoom((room, pid) => room.ghostHaunt(pid, payload?.roomId), ack)
+  );
+
   socket.on('host:extendMeeting', (_payload, ack) =>
     withPlayerRoom((room, pid) => room.extendMeeting(pid), ack)
   );

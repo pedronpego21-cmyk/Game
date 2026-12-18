@@ -8,9 +8,13 @@ import type {
   CaseReport,
   CaseReportTag,
   GameRules,
+  GhostPowers,
+  GhostWhisper,
   InterrogationResult,
   ItemId,
   LobbyRoomMeta,
+  NightStatHighlight,
+  NightStats,
   Phase,
   PlantaoReport,
   PlayerGameState,
@@ -67,6 +71,21 @@ interface PendingAttack {
   targetId: string;
   roomId: RoomId;
 }
+
+interface VoteHistoryEntry {
+  round: number;
+  votes: VoteRevealEntry[];
+  firedPlayerId: string | null;
+}
+
+interface GhostActionSlot {
+  round: number;
+  whisper: boolean;
+  haunt: boolean;
+}
+
+const MAX_WHISPER_LENGTH = 80;
+const MAX_WHISPERS_KEPT = 8;
 
 const BOT_PROFILES: { name: string; avatar: AvatarId }[] = [
   { name: 'Beto do Café', avatar: 'avatar_1' },
@@ -147,6 +166,15 @@ export class GameRoom {
   public voteResult: VoteResult | null = null;
   public winner: 'employees' | 'assassins' | null = null;
   public winReason: string | null = null;
+
+  // Estatísticas da noite
+  private voteHistory: VoteHistoryEntry[] = [];
+  private questsDoneByPlayer: Map<string, number> = new Map();
+
+  // Poderes dos fantasmas
+  private ghostWhispers: Map<string, GhostWhisper[]> = new Map();
+  private ghostActions: Map<string, GhostActionSlot> = new Map();
+  private hauntedRooms: Set<RoomId> = new Set();
 
   private phaseTimeout: NodeJS.Timeout | null = null;
   private onUpdate: () => void;
@@ -392,6 +420,38 @@ export class GameRoom {
       };
     }
 
+    return this.beginMatch(false);
+  }
+
+  /**
+   * Revanche: mantém todos na sala e só reembaralha papéis, quests e cartas.
+   * Só vale ao final da partida e pula o trailer de abertura.
+   */
+  public rematch(hostId: string): { ok: boolean; error?: string } {
+    const host = this.getPlayer(hostId);
+    if (!host?.isHost) return { ok: false, error: 'Apenas o anfitrião pode jogar de novo.' };
+    return this.rematchInternal();
+  }
+
+  public rematchFromTv(): { ok: boolean; error?: string } {
+    return this.rematchInternal();
+  }
+
+  private rematchInternal(): { ok: boolean; error?: string } {
+    if (this.phase !== 'fim') {
+      return { ok: false, error: 'A revanche só está disponível ao final da partida.' };
+    }
+    if (this.players.length < 6 || this.players.length > 16) {
+      return {
+        ok: false,
+        error: `São necessários entre 6 e 16 jogadores (atual: ${this.players.length}). Volte ao lobby para ajustar a sala.`,
+      };
+    }
+    return this.beginMatch(true);
+  }
+
+  private beginMatch(skipTrailer: boolean): { ok: boolean; error?: string } {
+    this.clearTimer();
     this.resetMatchData();
     this.matchId = randomId('match');
     this.matchStartedAt = Date.now();
@@ -418,7 +478,7 @@ export class GameRoom {
     this.questProgress = 0;
     this.round = 0;
 
-    if (this.rules.playIntroTrailer) {
+    if (this.rules.playIntroTrailer && !skipTrailer) {
       this.phase = 'trailer';
       this.scheduleTransition(70, () => this.startRolesPhase());
     } else {
@@ -452,6 +512,17 @@ export class GameRoom {
   public playAgain(hostId: string): { ok: boolean; error?: string } {
     const host = this.getPlayer(hostId);
     if (!host?.isHost) return { ok: false, error: 'Apenas o anfitrião pode reiniciar.' };
+    return this.backToLobbyInternal();
+  }
+
+  public backToLobbyFromTv(): { ok: boolean; error?: string } {
+    if (this.phase !== 'fim') {
+      return { ok: false, error: 'Só dá para voltar ao lobby ao final da partida.' };
+    }
+    return this.backToLobbyInternal();
+  }
+
+  private backToLobbyInternal(): { ok: boolean; error?: string } {
     this.clearTimer();
     this.resetMatchData();
     this.phase = 'lobby';
@@ -485,6 +556,11 @@ export class GameRoom {
     this.voteResult = null;
     this.winner = null;
     this.winReason = null;
+    this.voteHistory = [];
+    this.questsDoneByPlayer = new Map();
+    this.ghostWhispers = new Map();
+    this.ghostActions = new Map();
+    this.hauntedRooms = new Set();
 
     for (const room of ROOM_LIST) {
       this.roomVisitorsThisRound[room.id] = new Set();
@@ -560,6 +636,8 @@ export class GameRoom {
     this.activeChallengeTimer = null;
     this.voteResult = null;
     this.meetingExtensionsUsed = 0;
+    this.hauntedRooms = new Set();
+    this.ghostActions = new Map();
 
     for (const room of ROOM_LIST) {
       this.roomVisitorsThisRound[room.id] = new Set();
@@ -779,6 +857,11 @@ export class GameRoom {
     let topCount = 0;
     let isTie = false;
 
+    // Guardado para as estatísticas da noite (o papel de cada um só é cruzado no fim)
+    const recordVotes = (firedPlayerId: string | null) => {
+      this.voteHistory.push({ round: this.round, votes: revealList, firedPlayerId });
+    };
+
     for (const [choice, count] of counts.entries()) {
       if (count > topCount) {
         topCount = count;
@@ -802,6 +885,7 @@ export class GameRoom {
           ? 'Empate na votação! O RH arquivou o processo.'
           : 'Maioria pulou! Ninguém foi demitido nesta rodada.',
       };
+      recordVotes(null);
     } else {
       const fired = this.getPlayer(topChoice)!;
       fired.alive = false;
@@ -816,6 +900,7 @@ export class GameRoom {
         votes: revealList,
         headline: `${fired.name} foi demitido(a) pela firma!`,
       };
+      recordVotes(fired.id);
     }
 
     if (this.aliveAssassins().length === 0) {
@@ -959,6 +1044,7 @@ export class GameRoom {
     player.currentAction = `Fazendo ${quest.title}`;
 
     if (player.role !== 'assassin') {
+      this.questsDoneByPlayer.set(player.id, (this.questsDoneByPlayer.get(player.id) ?? 0) + 1);
       this.questProgress = Math.min(this.questGoal, this.questProgress + 1);
       if (this.questProgress >= this.questGoal) {
         this.finishGame('employees', 'A barra de quests da firma atingiu 100%!');
@@ -978,6 +1064,209 @@ export class GameRoom {
 
     this.emit();
     return { ok: true };
+  }
+
+  // ==================== GHOST POWERS ====================
+
+  private ghostSlot(ghostId: string): GhostActionSlot {
+    const existing = this.ghostActions.get(ghostId);
+    if (existing && existing.round === this.round) return existing;
+    const fresh: GhostActionSlot = { round: this.round, whisper: false, haunt: false };
+    this.ghostActions.set(ghostId, fresh);
+    return fresh;
+  }
+
+  private ghostPowersFor(player: InternalPlayer): GhostPowers {
+    if (player.alive || this.phase === 'lobby' || this.phase === 'trailer' || this.phase === 'fim') {
+      return { isGhost: !player.alive, canWhisper: false, canHaunt: false };
+    }
+    const slot = this.ghostSlot(player.id);
+    const whisperPhase =
+      this.phase === 'expediente' || this.phase === 'alibi' || this.phase === 'reuniao';
+    return {
+      isGhost: true,
+      canWhisper: whisperPhase && !slot.whisper,
+      canHaunt: this.phase === 'expediente' && !slot.haunt,
+    };
+  }
+
+  /** Cochicho anônimo: 1 por rodada, para um vivo, até 80 caracteres. */
+  public ghostWhisper(
+    ghostId: string,
+    targetId: string,
+    text: string
+  ): { ok: boolean; error?: string } {
+    const ghost = this.getPlayer(ghostId);
+    if (!ghost) return { ok: false, error: 'Jogador não encontrado.' };
+    if (ghost.alive) return { ok: false, error: 'Só fantasmas podem cochichar.' };
+    const powers = this.ghostPowersFor(ghost);
+    if (!powers.canWhisper) {
+      const slot = this.ghostSlot(ghost.id);
+      return {
+        ok: false,
+        error: slot.whisper
+          ? 'Você já cochichou nesta rodada.'
+          : 'Fantasmas só cochicham no Expediente, no Álibi ou na Reunião.',
+      };
+    }
+    const target = this.getPlayer(targetId);
+    if (!target || !target.alive) return { ok: false, error: 'Escolha alguém que ainda está na firma.' };
+
+    const clean = text.replace(/\s+/g, ' ').trim().slice(0, MAX_WHISPER_LENGTH);
+    if (!clean) return { ok: false, error: 'Escreva uma dica curta para cochichar.' };
+
+    const whisper: GhostWhisper = {
+      id: randomId('wh'),
+      round: this.round,
+      text: clean,
+      createdAt: Date.now(),
+    };
+    const list = [...(this.ghostWhispers.get(target.id) ?? []), whisper].slice(-MAX_WHISPERS_KEPT);
+    this.ghostWhispers.set(target.id, list);
+    this.ghostSlot(ghost.id).whisper = true;
+    this.emit();
+    return { ok: true };
+  }
+
+  /** Assombrar um cômodo: 1 por rodada, só no Expediente. Aparece na TV e para quem está lá. */
+  public ghostHaunt(ghostId: string, roomId: RoomId): { ok: boolean; error?: string } {
+    const ghost = this.getPlayer(ghostId);
+    if (!ghost) return { ok: false, error: 'Jogador não encontrado.' };
+    if (ghost.alive) return { ok: false, error: 'Só fantasmas podem assombrar.' };
+    const powers = this.ghostPowersFor(ghost);
+    if (!powers.canHaunt) {
+      const slot = this.ghostSlot(ghost.id);
+      return {
+        ok: false,
+        error: slot.haunt
+          ? 'Você já assombrou um cômodo nesta rodada.'
+          : 'Só dá para assombrar durante o Expediente.',
+      };
+    }
+    if (!ROOMS[roomId]) return { ok: false, error: 'Cômodo inválido.' };
+
+    this.hauntedRooms.add(roomId);
+    this.ghostSlot(ghost.id).haunt = true;
+    this.emit();
+    return { ok: true };
+  }
+
+  // ==================== NIGHT STATS ====================
+
+  private computeNightStats(): NightStats | null {
+    if (this.phase !== 'fim') return null;
+
+    const roleOf = (id: string): Role | null => this.getPlayer(id)?.role ?? null;
+    const highlight = (
+      playerId: string,
+      value: number,
+      detail: string
+    ): NightStatHighlight | null => {
+      const p = this.getPlayer(playerId);
+      if (!p) return null;
+      return { playerId: p.id, name: p.name, avatar: p.avatar, value, detail };
+    };
+    const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+    const votesAgainstAssassin = new Map<string, number>(); // assassino -> votos de inocentes
+    const assassinVotingRounds = new Map<string, number>(); // assassino -> votações em que estava vivo
+    const correctVotes = new Map<string, number>(); // inocente -> votos em assassinos
+    const wrongVotes = new Map<string, number>(); // inocente -> votos em inocentes
+    const votesAgainstInnocent = new Map<string, number>(); // inocente -> votos recebidos
+    const firedInnocents = new Set<string>();
+    const bump = (m: Map<string, number>, key: string) => m.set(key, (m.get(key) ?? 0) + 1);
+
+    for (const entry of this.voteHistory) {
+      if (entry.firedPlayerId && roleOf(entry.firedPlayerId) !== 'assassin') {
+        firedInnocents.add(entry.firedPlayerId);
+      }
+      for (const v of entry.votes) {
+        const voterRole = roleOf(v.voterId);
+        if (voterRole === 'assassin') bump(assassinVotingRounds, v.voterId);
+        if (v.targetId === 'skip') continue;
+        const targetRole = roleOf(v.targetId);
+        if (!targetRole) continue;
+        if (targetRole === 'assassin') {
+          if (voterRole !== 'assassin') {
+            bump(votesAgainstAssassin, v.targetId);
+            bump(correctVotes, v.voterId);
+          }
+        } else {
+          bump(votesAgainstInnocent, v.targetId);
+          if (voterRole !== 'assassin') bump(wrongVotes, v.voterId);
+        }
+      }
+    }
+
+    // Quem mentiu melhor: assassino com menor proporção de votos contra por votação sobrevivida
+    let bestLiar: NightStatHighlight | null = null;
+    let bestLiarScore = Infinity;
+    let bestLiarRounds = -1;
+    for (const [assassinId, roundsAlive] of assassinVotingRounds.entries()) {
+      const against = votesAgainstAssassin.get(assassinId) ?? 0;
+      const score = against / Math.max(1, roundsAlive);
+      if (score < bestLiarScore || (score === bestLiarScore && roundsAlive > bestLiarRounds)) {
+        bestLiarScore = score;
+        bestLiarRounds = roundsAlive;
+        bestLiar = highlight(
+          assassinId,
+          against,
+          `Recebeu ${plural(against, 'voto', 'votos')} em ${plural(roundsAlive, 'votação', 'votações')}`
+        );
+      }
+    }
+
+    // Quem mais acertou o assassino
+    let sharpestEye: NightStatHighlight | null = null;
+    let sharpestCount = 0;
+    let sharpestWrong = Infinity;
+    for (const [voterId, count] of correctVotes.entries()) {
+      const wrong = wrongVotes.get(voterId) ?? 0;
+      if (count > sharpestCount || (count === sharpestCount && wrong < sharpestWrong)) {
+        sharpestCount = count;
+        sharpestWrong = wrong;
+        sharpestEye = highlight(
+          voterId,
+          count,
+          `Votou ${plural(count, 'vez', 'vezes')} em assassinos`
+        );
+      }
+    }
+
+    // Mais votado injustamente (inocente com mais votos; precisa de pelo menos 2)
+    let unjustlyVoted: NightStatHighlight | null = null;
+    let unjustCount = 1;
+    for (const [targetId, count] of votesAgainstInnocent.entries()) {
+      const fired = firedInnocents.has(targetId);
+      const currentFired = unjustlyVoted ? firedInnocents.has(unjustlyVoted.playerId) : false;
+      if (count > unjustCount || (count === unjustCount && unjustlyVoted && fired && !currentFired)) {
+        unjustCount = count;
+        unjustlyVoted = highlight(
+          targetId,
+          count,
+          `Era inocente e recebeu ${plural(count, 'voto', 'votos')}${fired ? ' — acabou demitido(a)' : ''}`
+        );
+      }
+    }
+
+    // MVP das quests
+    let questMvp: NightStatHighlight | null = null;
+    let questCount = 0;
+    for (const [playerId, count] of this.questsDoneByPlayer.entries()) {
+      if (count > questCount) {
+        questCount = count;
+        questMvp = highlight(playerId, count, `Concluiu ${plural(count, 'quest', 'quests')}`);
+      }
+    }
+
+    return {
+      bestLiar,
+      sharpestEye,
+      unjustlyVoted,
+      questMvp,
+      rounds: this.round,
+      votingRounds: this.voteHistory.length,
+    };
   }
 
   public doctorProtect(doctorId: string, targetId: string): { ok: boolean; error?: string } {
@@ -1585,6 +1874,8 @@ export class GameRoom {
       winner: this.winner,
       winReason: this.winReason,
       revealedRoles: this.getRevealedRoles(),
+      hauntedRooms: [...this.hauntedRooms],
+      stats: this.computeNightStats(),
       serverNow: Date.now(),
     };
   }
@@ -1659,6 +1950,10 @@ export class GameRoom {
       winReason: this.winReason,
       revealedRoles: this.getRevealedRoles(),
       blackoutActive: this.blackoutThisRound,
+      ghostPowers: this.ghostPowersFor(self),
+      ghostWhispers: self.alive ? (this.ghostWhispers.get(self.id) ?? []) : [],
+      hauntedRooms: [...this.hauntedRooms],
+      stats: this.computeNightStats(),
       serverNow: Date.now(),
     };
   }

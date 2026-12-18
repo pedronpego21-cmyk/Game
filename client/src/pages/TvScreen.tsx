@@ -8,6 +8,8 @@ import { AvatarBadge } from '../components/AvatarBadge';
 import { CrimeDossierCard, REPORT_TAG_META } from '../components/CrimeDossierCard';
 import { CardArtwork, MeetingTableScene } from '../components/GameAssets';
 import { OfficeMapSvg } from '../components/OfficeMapSvg';
+import { NightStatsPanel } from '../components/NightStatsPanel';
+import { ShareInvite } from '../components/ShareInvite';
 import { TimeRulesEditor } from '../components/TimeRulesEditor';
 import { TutorialModal } from '../components/TutorialModal';
 import { Clipboard } from '../components/Clipboard';
@@ -200,9 +202,12 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
           setActiveClip('fired_assassin');
         }
       }
-      if (state.phase === 'lobby') {
+      // Lobby ou revanche (fim → papéis): a contagem de rodadas recomeça do zero
+      if (state.phase === 'lobby' || state.phase === 'roles') {
         prevVoteResultRoundRef.current = null;
         prevInterrogationRoundRef.current = null;
+      }
+      if (state.phase === 'lobby') {
         setActiveClip(null);
       }
 
@@ -396,6 +401,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
             <div style={{ fontSize: 16, color: '#b8a68a', fontWeight: 700 }}>
               6 a 16 jogadores • O primeiro a entrar é o Anfitrião
             </div>
+            <ShareInvite joinUrl={tvState.joinUrl} roomCode={tvState.roomCode} size="tv" />
             <a
               href={`/play/${tvState.roomCode}`}
               target="_blank"
@@ -488,6 +494,17 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
                 ))}
               </div>
             </Clipboard>
+            {tvState.hauntedRooms.length > 0 && (
+              <div className="cartoon-box" style={{ background: '#13111a', borderColor: '#6d5fb0', padding: '12px 18px' }}>
+                <strong style={{ fontSize: 22 }}>
+                  🕯️ Cômodos assombrados:{' '}
+                  {tvState.hauntedRooms.map((id) => ROOMS_CLIENT[id].name).join(', ')}
+                </strong>
+                <div style={{ fontSize: 16, color: '#b8a68a', fontWeight: 700, marginTop: 2 }}>
+                  Um fantasma está rondando por lá... quem estiver no cômodo sente o arrepio.
+                </div>
+              </div>
+            )}
             {tvState.reports.length > 0 && (
               <div className="cartoon-box col-gap">
                 <h2 style={{ fontSize: 26 }}><FileText size={24} /> Últimos Relatórios Registrados</h2>
@@ -846,18 +863,38 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
                 : '🔪 OS ASSASSINOS DOMINARAM A FIRMA!'}
             </h2>
             <p style={{ fontSize: 24, fontWeight: 700, margin: '10px 0 18px' }}>{tvState.winReason}</p>
-            {tvState.winner && (
+            <div className="row-wrap" style={{ justifyContent: 'center', gap: 14 }}>
               <button
                 type="button"
-                className="btn-secondary"
-                onClick={() =>
-                  setActiveClip(tvState.winner === 'employees' ? 'win_employees' : 'win_assassins')
-                }
+                className="btn-success"
+                style={{ fontSize: 22, padding: '14px 26px' }}
+                onClick={() => emitAck('tv:rematch')}
               >
-                <Play size={20} /> Reassistir Cena da Vitória (Tela Cheia)
+                🔄 Jogar de Novo (mesmo grupo)
               </button>
-            )}
+              <button
+                type="button"
+                className="btn-ghost"
+                style={{ fontSize: 18 }}
+                onClick={() => emitAck('tv:backToLobby')}
+              >
+                🏠 Voltar ao Lobby
+              </button>
+              {tvState.winner && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() =>
+                    setActiveClip(tvState.winner === 'employees' ? 'win_employees' : 'win_assassins')
+                  }
+                >
+                  <Play size={20} /> Reassistir Cena da Vitória
+                </button>
+              )}
+            </div>
           </div>
+
+          <NightStatsPanel stats={tvState.stats} tvScale />
 
           <Clipboard title="Fichas Criminais Reveladas" subtitle="Caso encerrado" stamp="ARQUIVADO">
             <div className="player-grid-tv">
@@ -880,7 +917,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
         <div className="row-wrap" style={{ justifyContent: 'center', opacity: 0.9, fontSize: 16, fontWeight: 700 }}>
           <span><ShieldCheck size={18} style={{ verticalAlign: 'middle' }} /> Segredos protegidos no servidor</span>
           <span>•</span>
-          <span><AlertTriangle size={18} style={{ verticalAlign: 'middle' }} /> 6–9 jogadores: 1 Assassino | 10–16: 2 Assassinos</span>
+          <span><AlertTriangle size={18} style={{ verticalAlign: 'middle' }} /> 6–9 jogadores: 1 Assassino | 10–13: 2 | 14–16: 3</span>
         </div>
       )}
 

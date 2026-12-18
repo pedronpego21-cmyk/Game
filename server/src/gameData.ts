@@ -247,6 +247,11 @@ export function getRoleDistribution(playerCount: number): {
   detective: number;
   doctor: number;
 } {
+  // Proporção ~1 assassino a cada 4-5 jogadores. O assassino vence ao igualar os vivos,
+  // então salas grandes precisam de mais assassinos para não ficarem fáceis demais.
+  if (playerCount >= 14) {
+    return { assassins: 3, detective: 1, doctor: 1 };
+  }
   if (playerCount >= 10) {
     return { assassins: 2, detective: 1, doctor: 1 };
   }

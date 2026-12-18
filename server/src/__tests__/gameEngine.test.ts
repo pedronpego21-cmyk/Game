@@ -2,6 +2,14 @@ import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { AVATAR_LIST } from '../../../shared/types.js';
 import { GameRoom } from '../gameEngine.js';
+import { getRoleDistribution } from '../gameData.js';
+
+type RoomInternals = {
+  startVotacao: () => void;
+  finishGame: (winner: 'employees' | 'assassins', reason: string) => void;
+  questsDoneByPlayer: Map<string, number>;
+};
+const internals = (room: GameRoom) => room as unknown as RoomInternals;
 
 const activeRooms: GameRoom[] = [];
 
@@ -288,5 +296,151 @@ describe('GameRoom - Reunião da Firma', () => {
     const assassin = room.players.find((p) => p.role === 'assassin')!;
     assert.equal(room.sendAssassinChat(assassin.id, 'Foco na Sala de TI').ok, true);
     assert.equal(room.getPlayerState(assassin.id)?.assassinChat.length, 1);
+  });
+
+  it('escala o número de assassinos com o tamanho da sala (6-9: 1, 10-13: 2, 14-16: 3)', () => {
+    for (const n of [6, 7, 8, 9]) assert.equal(getRoleDistribution(n).assassins, 1, `${n} jogadores`);
+    for (const n of [10, 11, 12, 13]) assert.equal(getRoleDistribution(n).assassins, 2, `${n} jogadores`);
+    for (const n of [14, 15, 16]) assert.equal(getRoleDistribution(n).assassins, 3, `${n} jogadores`);
+
+    const room = createTestRoom();
+    const players = addPlayers(room, 14);
+    assert.equal(room.startGame(players[0].id).ok, true);
+    room.skipTrailer(players[0].id);
+    assert.equal(room.players.filter((p) => p.role === 'assassin').length, 3);
+  });
+
+  it('revanche mantém todos na sala, reembaralha papéis e pula o trailer', () => {
+    const room = createTestRoom();
+    const players = addPlayers(room, 6);
+    const hostId = players[0].id;
+    room.startGame(hostId);
+    room.skipTrailer(hostId);
+    room.startRoundExpediente();
+
+    // Só vale ao final da partida
+    assert.equal(room.rematch(hostId).ok, false);
+
+    internals(room).finishGame('assassins', 'teste');
+    assert.equal(room.phase, 'fim');
+
+    // Só o anfitrião pode pedir pelo celular
+    assert.equal(room.rematch(players[1].id).ok, false);
+
+    const idsBefore = room.players.map((p) => p.id).sort();
+    room.players[2].alive = false;
+    assert.equal(room.rematch(hostId).ok, true);
+
+    assert.equal(room.phase, 'roles');
+    assert.deepEqual(room.players.map((p) => p.id).sort(), idsBefore);
+    assert.equal(room.players.every((p) => p.alive), true);
+    assert.equal(room.players.every((p) => p.role !== null), true);
+    assert.equal(room.players.filter((p) => p.role === 'assassin').length, 1);
+    assert.equal(room.winner, null);
+    assert.equal(room.getTvState().stats, null);
+    assert.equal(room.round, 0);
+
+    // A revanche pela TV também funciona ao final da nova partida
+    internals(room).finishGame('employees', 'teste 2');
+    assert.equal(room.rematchFromTv().ok, true);
+    assert.equal(room.phase, 'roles');
+  });
+
+  it('fantasmas cochicham e assombram uma vez por rodada', () => {
+    const room = createTestRoom();
+    const players = addPlayers(room, 6);
+    room.startGame(players[0].id);
+    room.skipTrailer(players[0].id);
+    room.startRoundExpediente();
+
+    const ghost = room.players[0];
+    const living = room.players[1];
+    const otherGhost = room.players[2];
+    ghost.alive = false;
+    otherGhost.alive = false;
+
+    assert.equal(room.getPlayerState(living.id)!.ghostPowers.isGhost, false);
+    assert.deepEqual(
+      { w: room.getPlayerState(ghost.id)!.ghostPowers.canWhisper, h: room.getPlayerState(ghost.id)!.ghostPowers.canHaunt },
+      { w: true, h: true }
+    );
+
+    // Vivos não usam poderes de fantasma
+    assert.equal(room.ghostWhisper(living.id, room.players[3].id, 'oi').ok, false);
+    assert.equal(room.ghostHaunt(living.id, 'copa').ok, false);
+
+    // Validações do cochicho
+    assert.equal(room.ghostWhisper(ghost.id, living.id, '   ').ok, false);
+    assert.equal(room.ghostWhisper(ghost.id, otherGhost.id, 'psiu').ok, false);
+
+    assert.equal(room.ghostWhisper(ghost.id, living.id, 'Desconfie de quem sumiu da Copa').ok, true);
+    const received = room.getPlayerState(living.id)!.ghostWhispers;
+    assert.equal(received.length, 1);
+    assert.equal(received[0].text, 'Desconfie de quem sumiu da Copa');
+    // Anônimo: o estado não expõe quem cochichou
+    assert.equal(Object.keys(received[0]).includes('ghostId'), false);
+    assert.equal(room.ghostWhisper(ghost.id, living.id, 'de novo').ok, false);
+
+    // Texto longo é cortado em 80 caracteres
+    assert.equal(room.ghostWhisper(otherGhost.id, living.id, 'x'.repeat(200)).ok, true);
+    assert.equal(room.getPlayerState(living.id)!.ghostWhispers[1].text.length, 80);
+
+    assert.equal(room.ghostHaunt(ghost.id, 'copa').ok, true);
+    assert.equal(room.ghostHaunt(ghost.id, 'ti').ok, false);
+    assert.deepEqual(room.getTvState().hauntedRooms, ['copa']);
+    assert.deepEqual(room.getPlayerState(living.id)!.hauntedRooms, ['copa']);
+
+    // Nova rodada renova os poderes e limpa os cômodos assombrados
+    room.startRoundExpediente();
+    assert.equal(room.getPlayerState(ghost.id)!.ghostPowers.canWhisper, true);
+    assert.equal(room.getPlayerState(ghost.id)!.ghostPowers.canHaunt, true);
+    assert.deepEqual(room.getTvState().hauntedRooms, []);
+    // Cochichos já recebidos continuam visíveis
+    assert.equal(room.getPlayerState(living.id)!.ghostWhispers.length, 2);
+  });
+
+  it('estatísticas da noite: mentiroso, olho clínico, injustiçado e MVP de quests', () => {
+    const room = createTestRoom();
+    const players = addPlayers(room, 6);
+    room.startGame(players[0].id);
+    room.skipTrailer(players[0].id);
+    room.startRoundExpediente();
+
+    // Estatísticas só aparecem no fim
+    assert.equal(room.getTvState().stats, null);
+
+    const assassin = room.players.find((p) => p.role === 'assassin')!;
+    const [e0, e1, e2, e3, e4] = room.players.filter((p) => p.role !== 'assassin');
+
+    internals(room).startVotacao();
+    room.castVote(e0.id, assassin.id);
+    room.castVote(e1.id, assassin.id);
+    room.castVote(e2.id, assassin.id);
+    room.castVote(e3.id, e4.id);
+    room.castVote(e4.id, e3.id);
+    room.castVote(assassin.id, e3.id);
+    assert.equal(room.voteResult?.firedPlayerId, assassin.id);
+
+    internals(room).questsDoneByPlayer.set(e4.id, 2);
+    internals(room).finishGame('employees', 'teste');
+
+    const stats = room.getTvState().stats!;
+    assert.notEqual(stats, null);
+    assert.equal(stats.votingRounds, 1);
+
+    assert.equal(stats.bestLiar?.playerId, assassin.id);
+    assert.equal(stats.bestLiar?.value, 3);
+
+    assert.equal(stats.sharpestEye?.value, 1);
+    assert.equal([e0.id, e1.id, e2.id].includes(stats.sharpestEye!.playerId), true);
+
+    assert.equal(stats.unjustlyVoted?.playerId, e3.id);
+    assert.equal(stats.unjustlyVoted?.value, 2);
+
+    assert.equal(stats.questMvp?.playerId, e4.id);
+    assert.equal(stats.questMvp?.value, 2);
+
+    // Mesmas estatísticas chegam aos celulares
+    assert.deepEqual(room.getPlayerState(e0.id)!.stats, stats);
   });
 });
