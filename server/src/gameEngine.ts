@@ -101,6 +101,8 @@ export class GameRoom {
   public players: InternalPlayer[] = [];
   public phaseEndsAt: number | null = null;
   public phaseDurationSeconds = 0;
+  private matchId: string | null = null;
+  private matchStartedAt: number | null = null;
 
   public questProgress = 0;
   public questGoal = 0;
@@ -391,6 +393,8 @@ export class GameRoom {
     }
 
     this.resetMatchData();
+    this.matchId = randomId('match');
+    this.matchStartedAt = Date.now();
     const dist = getRoleDistribution(this.players.length);
     const shuffledPlayers = shuffle(this.players);
     const roleDeck: Role[] = [];
@@ -1513,6 +1517,35 @@ export class GameRoom {
       if (p.role) map[p.id] = p.role;
     }
     return map;
+  }
+
+  public getMatchHistoryRecord() {
+    if (this.phase !== 'fim' || !this.winner || !this.matchId || !this.matchStartedAt) return null;
+    const host = this.players.find((player) => player.isHost);
+    const winningRole = this.winner === 'assassins' ? 'assassin' : 'employee';
+    const winners = this.players.filter((player) =>
+      this.winner === 'assassins' ? player.role === 'assassin' : player.role !== 'assassin'
+    );
+    const finishedAt = Date.now();
+    return {
+      id: this.matchId,
+      roomCode: this.roomCode,
+      startedAt: new Date(this.matchStartedAt).toISOString(),
+      finishedAt: new Date(finishedAt).toISOString(),
+      durationSeconds: Math.max(0, Math.round((finishedAt - this.matchStartedAt) / 1000)),
+      host: host ? { id: host.id, name: host.name, isBot: host.isBot } : null,
+      winner: this.winner,
+      winReason: this.winReason,
+      winningPlayers: winners.map((player) => ({
+        id: player.id, name: player.name, avatar: player.avatar, isBot: player.isBot,
+      })),
+      players: this.players.map((player) => ({
+        id: player.id, name: player.name, avatar: player.avatar, isBot: player.isBot,
+        role: player.role, aliveAtEnd: player.alive,
+      })),
+      playerCount: this.players.length,
+      rounds: this.round,
+    };
   }
 
   public getLobbyMeta(): LobbyRoomMeta {
