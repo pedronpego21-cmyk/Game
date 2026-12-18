@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: reuniao-da-firma
+    runtime: node
+    plan: free
+    branch: melhorias-gameplay
+    buildCommand: npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 20
