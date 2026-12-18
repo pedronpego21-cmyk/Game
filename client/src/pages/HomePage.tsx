@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, FileSearch, Monitor, Smartphone } from 'lucide-react';
+import { BookOpen, FileSearch, Monitor, Smartphone, Trophy, Clock3, Users } from 'lucide-react';
 import { TutorialModal } from '../components/TutorialModal';
 import { AvatarBadge } from '../components/AvatarBadge';
 import { AVATAR_LIST } from '@shared/types';
@@ -10,9 +10,50 @@ interface HomePageProps {
 
 const TUTORIAL_SEEN_KEY = 'rf_tutorial_seen_v1';
 
+interface MatchHistoryPlayer {
+  id: string; name: string; avatar: string; isBot: boolean;
+}
+interface MatchHistoryItem {
+  id: string; roomCode: string; finishedAt: string; durationSeconds: number;
+  host: { id: string; name: string; isBot: boolean } | null;
+  winner: 'employees' | 'assassins'; winningPlayers: MatchHistoryPlayer[];
+  players: MatchHistoryPlayer[]; playerCount: number; rounds: number;
+}
+
 export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
   const [roomInput, setRoomInput] = useState('');
   const [showTutorial, setShowTutorial] = useState(false);
+  const [recentMatches, setRecentMatches] = useState<MatchHistoryItem[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const loadHistory = async () => {
+      try {
+        const response = await fetch('/api/history?limit=8');
+        if (!response.ok) throw new Error('Falha ao carregar histórico');
+        const data = await response.json();
+        if (active) setRecentMatches(Array.isArray(data.matches) ? data.matches : []);
+      } catch {
+        if (active) setHistoryError(true);
+      } finally {
+        if (active) setHistoryLoading(false);
+      }
+    };
+    void loadHistory();
+    return () => { active = false; };
+  }, []);
+
+  const formatMatchDate = (value: string) => new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  }).format(new Date(value));
+
+  const formatDuration = (seconds: number) => {
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return minutes > 0 ? minutes + 'min ' + remainingSeconds + 's' : remainingSeconds + 's';
+  };
 
   useEffect(() => {
     try {
@@ -112,6 +153,54 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
             </button>
           </form>
         </div>
+      </section>
+
+      <section className="home-history" aria-labelledby="home-history-title">
+        <div className="home-history-heading">
+          <div>
+            <div className="home-kicker">REGISTRO DE OPERAÇÕES</div>
+            <h2 id="home-history-title">ÚLTIMAS PARTIDAS</h2>
+            <p>Veja quem participou das últimas reuniões e quem saiu vencedor.</p>
+          </div>
+          <span className="home-history-count"><Trophy size={18} /> {recentMatches.length} REGISTROS</span>
+        </div>
+        {historyLoading ? (
+          <div className="home-history-empty">CONSULTANDO ARQUIVOS...</div>
+        ) : historyError ? (
+          <div className="home-history-empty">Não foi possível carregar o histórico agora.</div>
+        ) : recentMatches.length === 0 ? (
+          <div className="home-history-empty">Nenhuma partida concluída ainda. As partidas aparecerão aqui após o primeiro resultado.</div>
+        ) : (
+          <div className="home-history-list">
+            {recentMatches.map((match) => (
+              <article className="home-match-card" key={match.id}>
+                <div className="home-match-top">
+                  <span className="home-match-code">SALA {match.roomCode}</span>
+                  <span className="home-match-date"><Clock3 size={14} /> {formatMatchDate(match.finishedAt)}</span>
+                </div>
+                <div className="home-match-result">
+                  <Trophy size={19} />
+                  <strong>{match.winner === 'employees' ? 'FUNCIONÁRIOS VENCERAM' : 'ASSASSINOS VENCERAM'}</strong>
+                </div>
+                <div className="home-match-meta">
+                  <span><Users size={14} /> {match.playerCount} jogadores</span>
+                  <span>{match.rounds} rodadas</span>
+                  <span>{formatDuration(match.durationSeconds)}</span>
+                </div>
+                <div className="home-match-host">ANFITRIÃO: <strong>{match.host?.name || 'Não identificado'}</strong></div>
+                <div className="home-match-players">
+                  {match.players.map((player) => (
+                    <div className="home-match-player" key={player.id} title={player.name}>
+                      <AvatarBadge avatar={player.avatar as any} size={42} alive />
+                      <span>{player.name}</span>
+                      {match.winningPlayers.some((winner) => winner.id === player.id) && <Trophy size={13} />}
+                    </div>
+                  ))}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
       <TutorialModal open={showTutorial} onClose={handleCloseTutorial} />
