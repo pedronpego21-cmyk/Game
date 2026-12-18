@@ -25,8 +25,7 @@ export const CARD_ART_PATH: Record<CardType | 'verso', string> = {
 export const ItemIcon: React.FC<{ itemId: ItemId; size?: number }> = ({ itemId, size = 44 }) => {
   const def = ITEMS_CLIENT[itemId];
   const iconPath = ITEM_ICON_PATH[itemId];
-  const farmGlyphs: Partial<Record<ItemId, string>> = { saco_sementes: '🌱', leite_fresco: '🥛', ovo_dourado: '🥚', maca: '🍎', foice: '🌾', regador: '🚿', ferradura: '🐴' };
-  if (!iconPath) return <span role="img" aria-label={def.name} title={def.name} style={{ width: size, height: size, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: Math.max(7, Math.round(size * 0.2)), background: '#e8d7b5', fontSize: size * 0.62, flexShrink: 0 }}>{farmGlyphs[itemId] ?? '📦'}</span>;
+  if (!iconPath) return <span role="img" aria-label={def.name} title={def.name} style={{ width: size, height: size, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: Math.max(7, Math.round(size * 0.2)), background: '#e8d7b5', fontSize: size * 0.62, flexShrink: 0 }}>{'📦'}</span>;
   return (
     <img
       src={iconPath}
