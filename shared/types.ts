@@ -1,5 +1,3 @@
-export type GameMode = 'firma' | 'fazenda';
-
 export type Role = 'assassin' | 'detective' | 'doctor' | 'employee';
 
 export type Phase =
@@ -22,15 +20,7 @@ export type RoomId =
   | 'arquivo'
   | 'almoxarifado'
   | 'diretoria'
-  | 'reuniao'
-  | 'casa_principal'
-  | 'celeiro'
-  | 'estabulos'
-  | 'moinho'
-  | 'plantacoes'
-  | 'pomar'
-  | 'poco'
-  | 'lago';
+  | 'reuniao';
 
 export type ItemId =
   | 'cracha_mestre'
@@ -40,14 +30,7 @@ export type ItemId =
   | 'atestado'
   | 'grampeador_turbinado'
   | 'disjuntor'
-  | 'cracha_clonado'
-  | 'saco_sementes'
-  | 'leite_fresco'
-  | 'ovo_dourado'
-  | 'maca'
-  | 'foice'
-  | 'regador'
-  | 'ferradura';
+  | 'cracha_clonado';
 
 export type CardType =
   | 'em_branco'
@@ -216,7 +199,6 @@ export interface CaseReport {
 
 export interface LobbyRoomMeta {
   roomCode: string;
-  gameMode: GameMode;
   phase: Phase;
   playerCount: number;
   takenAvatars: { avatar: AvatarId; playerName: string }[];
@@ -247,7 +229,6 @@ export interface VerifyItemResult {
 
 export interface TvGameState {
   roomCode: string;
-  gameMode: GameMode;
   joinUrl: string;
   phase: Phase;
   round: number;
@@ -280,7 +261,6 @@ export interface TvGameState {
 
 export interface PlayerGameState {
   roomCode: string;
-  gameMode: GameMode;
   selfId: string;
   playerToken: string;
   phase: Phase;
