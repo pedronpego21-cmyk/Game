@@ -19,9 +19,9 @@ export const App: React.FC = () => {
 
   if (path.startsWith('/tv')) {
     const parts = path.split('/').filter(Boolean);
-    const isFarmMode = parts[1] === 'fazenda';
-    const initialRoomCode = isFarmMode ? parts[2] : parts[1];
-    return <TvScreen initialRoomCode={initialRoomCode} initialGameMode={isFarmMode ? 'fazenda' : 'firma'} onNavigate={navigate} />;
+    // O modo Fazenda foi desativado; URLs antigas /tv/fazenda não iniciam esse cenário.
+    const initialRoomCode = parts[1] === 'fazenda' ? undefined : parts[1];
+    return <TvScreen initialRoomCode={initialRoomCode} initialGameMode="firma" onNavigate={navigate} />;
   }
 
   if (path.startsWith('/play')) {
