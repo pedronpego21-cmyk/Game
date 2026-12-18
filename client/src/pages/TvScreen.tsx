@@ -532,9 +532,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, initialGame
       {/* PHASE: PLANTÃO */}
       {tvState.phase === 'plantao' && tvState.plantao && (
         <div className={tvState.plantao.roomId ? 'tv-map-grid' : 'col-gap'}>
-          {tvState.plantao.roomId && (
-            {tvState.gameMode === 'fazenda' ? <FarmMapSvg highlightRoomId={tvState.plantao.roomId} maxHeight="calc(66vh / var(--tvz, 1))" /> : <OfficeMapSvg highlightRoomId={tvState.plantao.roomId} maxHeight="calc(66vh / var(--tvz, 1))" />}
-          )}
+          {tvState.plantao.roomId && (tvState.gameMode === 'fazenda' ? <FarmMapSvg highlightRoomId={tvState.plantao.roomId} maxHeight="calc(66vh / var(--tvz, 1))" /> : <OfficeMapSvg highlightRoomId={tvState.plantao.roomId} maxHeight="calc(66vh / var(--tvz, 1))" />)}
           <div className={`news-banner ${tvState.plantao.savedByDoctor || !tvState.plantao.victimId ? 'good' : ''}`}>
             <div className="row-gap" style={{ marginBottom: 12 }}>
               <span
