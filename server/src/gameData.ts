@@ -1,5 +1,6 @@
 import type {
   AvatarId,
+  GameMode,
   CardDefinition,
   CardType,
   GameRules,
@@ -143,7 +144,23 @@ export const ROOMS: Record<RoomId, RoomDefinition> = {
   },
 };
 
-export const ROOM_LIST: RoomDefinition[] = Object.values(ROOMS);
+
+export const OFFICE_ROOM_LIST: RoomDefinition[] = Object.values(ROOMS);
+export const FARM_ROOMS: Record<Extract<RoomId, 'casa_principal' | 'celeiro' | 'estabulos' | 'moinho' | 'plantacoes' | 'pomar' | 'poco' | 'lago'>, RoomDefinition> = {
+  casa_principal: { id: 'casa_principal', name: 'Casa principal', questName: 'Preparar a casa para a colheita', minigameTitle: 'Organizar os mantimentos', minigameDescription: 'Separe os mantimentos nas prateleiras corretas.', requiredItem: null, lockedBy: null, pickupItems: ['saco_sementes'], assassinPickupItems: ['ferradura'], color: '#ead8b7', description: 'A casa central da propriedade, com cozinha e varanda.' },
+  celeiro: { id: 'celeiro', name: 'Celeiro', questName: 'Organizar a produção', minigameTitle: 'Separar os produtos', minigameDescription: 'Organize os produtos da fazenda por categoria.', requiredItem: null, lockedBy: null, pickupItems: ['ovo_dourado', 'leite_fresco'], assassinPickupItems: [], color: '#b9824b', description: 'Celeiro de madeira com feno, ferramentas e caixas.' },
+  estabulos: { id: 'estabulos', name: 'Estábulos', questName: 'Verificar os animais', minigameTitle: 'Conferir os animais', minigameDescription: 'Confira os animais e marque os cuidados pendentes.', requiredItem: null, lockedBy: null, pickupItems: ['ferradura', 'leite_fresco'], assassinPickupItems: [], color: '#9a704c', description: 'Baias dos cavalos e área de cuidados dos animais.' },
+  moinho: { id: 'moinho', name: 'Moinho', questName: 'Reabastecer o moinho', minigameTitle: 'Ajustar as engrenagens', minigameDescription: 'Ajuste as engrenagens para o moinho voltar a funcionar.', requiredItem: 'saco_sementes', lockedBy: null, pickupItems: ['saco_sementes'], assassinPickupItems: [], color: '#c6a36b', description: 'Moinho antigo usado para processar os grãos.' },
+  plantacoes: { id: 'plantacoes', name: 'Plantações', questName: 'Plantar e regar sementes', minigameTitle: 'Sequência de plantio', minigameDescription: 'Plante as sementes nos canteiros indicados e regue a terra.', requiredItem: 'saco_sementes', lockedBy: null, pickupItems: ['regador', 'foice'], assassinPickupItems: [], color: '#73934d', description: 'Canteiros de cultivo e campos de grãos.' },
+  pomar: { id: 'pomar', name: 'Pomar', questName: 'Colher as maçãs', minigameTitle: 'Colheita no ponto', minigameDescription: 'Colha as frutas maduras sem misturá-las às verdes.', requiredItem: null, lockedBy: null, pickupItems: ['maca'], assassinPickupItems: [], color: '#8a9b50', description: 'Árvores frutíferas e cestos de colheita.' },
+  poco: { id: 'poco', name: 'Poço', questName: 'Investigar o poço', minigameTitle: 'Conferir o mecanismo', minigameDescription: 'Verifique o mecanismo e registre o nível da água.', requiredItem: null, lockedBy: null, pickupItems: ['regador'], assassinPickupItems: [], color: '#78909c', description: 'Poço de pedra no centro do pátio.' },
+  lago: { id: 'lago', name: 'Lago', questName: 'Coletar água para a fazenda', minigameTitle: 'Encher os recipientes', minigameDescription: 'Encha os recipientes até a marca indicada.', requiredItem: 'regador', lockedBy: null, pickupItems: ['regador'], assassinPickupItems: [], color: '#5b9bb0', description: 'Lago natural com pequeno píer e margem gramada.' },
+};
+export const FARM_ROOM_LIST: RoomDefinition[] = Object.values(FARM_ROOMS);
+export const ROOM_LIST: RoomDefinition[] = OFFICE_ROOM_LIST;
+export const getRoomsForMode = (mode: GameMode): RoomDefinition[] => mode === 'fazenda' ? FARM_ROOM_LIST : OFFICE_ROOM_LIST;
+export const getRoomDefinitionsForMode = (mode: GameMode): Record<string, RoomDefinition> => Object.fromEntries(getRoomsForMode(mode).map((room) => [room.id, room]));
+
 
 export const ITEMS: Record<ItemId, ItemDefinition> = {
   cracha_mestre: {
@@ -197,6 +214,13 @@ export const ITEMS: Record<ItemId, ItemDefinition> = {
     effect: '1 vez: falsifica o resultado de uma verificação',
     disguiseName: 'Crachá de visitante',
   },
+  saco_sementes: { id: 'saco_sementes', name: 'Saco de sementes', category: 'Quest', effect: 'Necessário para plantar e abastecer o moinho' },
+  leite_fresco: { id: 'leite_fresco', name: 'Leite fresco', category: 'Quest', effect: 'Produto coletado nos estábulos' },
+  ovo_dourado: { id: 'ovo_dourado', name: 'Ovo dourado', category: 'Quest', effect: 'Produto raro encontrado no celeiro' },
+  maca: { id: 'maca', name: 'Maçã', category: 'Quest', effect: 'Fruta coletada no pomar' },
+  foice: { id: 'foice', name: 'Foice', category: 'Chave', effect: 'Ferramenta usada nas plantações' },
+  regador: { id: 'regador', name: 'Regador', category: 'Chave', effect: 'Usado para regar e coletar água' },
+  ferradura: { id: 'ferradura', name: 'Ferradura', category: 'Quest', effect: 'Item encontrado na área dos animais' },
 };
 
 export const CARDS: Record<CardType, CardDefinition> = {
