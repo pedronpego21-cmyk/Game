@@ -302,13 +302,13 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, initialGame
     lobby: 'Recepção — Entrada de Jogadores',
     trailer: 'Transmissão Confidencial — Abertura',
     roles: 'Distribuição de Papéis Secretos',
-    expediente: `Rodada ${tvState.round} • Expediente`,
-    ataque: `Rodada ${tvState.round} • Hora Extra`,
+    expediente: `Rodada ${tvState.round} • ${tvState.gameMode === 'fazenda' ? 'Trabalho na fazenda' : 'Expediente'}`,
+    ataque: `Rodada ${tvState.round} • ${tvState.gameMode === 'fazenda' ? 'Anoitecer na propriedade' : 'Hora Extra'}`,
     plantao: `Rodada ${tvState.round} • Plantão de Notícias`,
     alibi: `Rodada ${tvState.round} • Declaração de Álibis`,
     reuniao: `Rodada ${tvState.round} • Reunião Geral`,
-    votacao: `Rodada ${tvState.round} • Votação do RH`,
-    fim: 'Fim de Expediente!',
+    votacao: `Rodada ${tvState.round} • ${tvState.gameMode === 'fazenda' ? 'Assembleia da fazenda' : 'Votação do RH'}`,
+    fim: tvState.gameMode === 'fazenda' ? 'Fim da colheita!' : 'Fim de Expediente!',
   };
 
   return (
