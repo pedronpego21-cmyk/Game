@@ -40,7 +40,6 @@ export const MinigameModal: React.FC<MinigameProps> = ({ roomId, onComplete, onC
         {roomId === 'almoxarifado' && <MemoryMinigame onWin={handleWin} />}
         {roomId === 'diretoria' && <StampTimingMinigame onWin={handleWin} />}
         {roomId === 'reuniao' && <SortSlidesMinigame onWin={handleWin} />}
-        {['casa_principal', 'celeiro', 'estabulos', 'moinho', 'plantacoes', 'pomar', 'poco', 'lago'].includes(roomId) && <FarmTaskMinigame roomId={roomId} onWin={handleWin} />}
       </div>
     </div>
   );
@@ -529,45 +528,6 @@ const SortSlidesMinigame: React.FC<{ onWin: () => void }> = ({ onWin }) => {
           );
         })}
       </div>
-    </div>
-  );
-};
-
-
-const FARM_TASKS: Record<string, { title: string; instruction: string; steps: string[] }> = {
-  casa_principal: { title: 'Preparar a casa', instruction: 'Organize os mantimentos para a equipe da colheita.', steps: ['Separar os mantimentos', 'Guardar as sementes', 'Conferir a lista da colheita'] },
-  celeiro: { title: 'Organizar o celeiro', instruction: 'Separe os produtos coletados durante o dia.', steps: ['Recolher os ovos', 'Armazenar o leite', 'Organizar as caixas'] },
-  estabulos: { title: 'Cuidar dos animais', instruction: 'Faça a conferência diária dos estábulos.', steps: ['Conferir as baias', 'Verificar os animais', 'Registrar os cuidados'] },
-  moinho: { title: 'Reabastecer o moinho', instruction: 'Prepare o moinho para processar os grãos.', steps: ['Conferir as engrenagens', 'Abastecer os grãos', 'Liberar o mecanismo'] },
-  plantacoes: { title: 'Cuidar das plantações', instruction: 'Complete a sequência de plantio e irrigação.', steps: ['Preparar os canteiros', 'Plantar as sementes', 'Regar a plantação'] },
-  pomar: { title: 'Colher as maçãs', instruction: 'Faça a colheita sem misturar frutas verdes.', steps: ['Escolher as árvores', 'Colher as frutas maduras', 'Guardar as maçãs'] },
-  poco: { title: 'Investigar o poço', instruction: 'Verifique se o mecanismo de água está funcionando.', steps: ['Conferir a corda', 'Verificar o balde', 'Registrar o nível da água'] },
-  lago: { title: 'Coletar água', instruction: 'Prepare a água para irrigar a propriedade.', steps: ['Posicionar o recipiente', 'Encher até a marca', 'Levar a água para a fazenda'] },
-};
-
-const FarmTaskMinigame: React.FC<{ roomId: RoomId; onWin: () => void }> = ({ roomId, onWin }) => {
-  const task = FARM_TASKS[roomId];
-  const [step, setStep] = useState(0);
-  const advance = () => {
-    soundFx.cardPlayed();
-    if (step >= task.steps.length - 1) onWin();
-    else setStep((current) => current + 1);
-  };
-  return (
-    <div className="minigame-body">
-      <h4 style={{ margin: '4px 0 8px', fontSize: 20 }}>🌾 {task.title}</h4>
-      <p className="minigame-hint">{task.instruction}</p>
-      <div className="col-gap">
-        {task.steps.map((label, index) => (
-          <div key={label} className="paper-btn" style={{ opacity: index < step ? 0.55 : 1 }}>
-            <strong>{index < step ? '✓ ' : index === step ? '➜ ' : '○ '}{label}</strong>
-            <small>{index < step ? 'Concluído' : index === step ? 'Etapa atual' : 'Aguardando'}</small>
-          </div>
-        ))}
-      </div>
-      <button type="button" className="btn-primary" style={{ width: '100%', marginTop: 14 }} onClick={advance}>
-        {step === task.steps.length - 1 ? 'Concluir tarefa ✓' : 'Concluir etapa'}
-      </button>
     </div>
   );
 };
