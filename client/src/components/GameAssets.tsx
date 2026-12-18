@@ -126,10 +126,10 @@ export const MeetingTableScene: React.FC<{ title: string; maxHeight?: string }> 
       <div
         style={{
           position: 'absolute',
-          top: '5.5%',
-          left: '21%',
-          right: '21%',
-          height: '8.5%',
+          top: '3.2%',
+          left: '22%',
+          right: '22%',
+          height: '6%',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
