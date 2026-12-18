@@ -25,6 +25,7 @@ import { AvatarBadge } from '../components/AvatarBadge';
 import { CrimeDossierCard, REPORT_TAG_META } from '../components/CrimeDossierCard';
 import { CardArtwork, ItemIcon } from '../components/GameAssets';
 import { OfficeMapSvg } from '../components/OfficeMapSvg';
+import { FarmMapSvg } from '../components/FarmMapSvg';
 import { MinigameModal } from '../components/Minigames';
 import { TimeRulesEditor } from '../components/TimeRulesEditor';
 import { TutorialModal } from '../components/TutorialModal';
@@ -668,7 +669,9 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
             <div className="col-gap">
               <div className="cartoon-box col-gap" style={{ padding: 10 }}>
                 <strong style={{ fontSize: 14 }}>Toque em um cômodo para entrar:</strong>
-                <OfficeMapSvg
+                {playerState.gameMode === 'fazenda' ? (
+                  <FarmMapSvg compact selectedRoomId={playerState.currentRoomId} onSelectRoom={(rid) => runAction('player:selectRoom', { roomId: rid })} blackoutActive={playerState.blackoutActive} />
+                ) : <OfficeMapSvg
                   compact
                   selectedRoomId={playerState.currentRoomId}
                   onSelectRoom={(rid) => runAction('player:selectRoom', { roomId: rid })}
@@ -676,7 +679,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                   isAssassin={isAssassin}
                   isGhost={isGhost}
                   blackoutActive={playerState.blackoutActive}
-                />
+                />}
               </div>
 
               {currentRoom && (
