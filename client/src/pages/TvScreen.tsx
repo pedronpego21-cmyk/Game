@@ -11,6 +11,8 @@ import { FullscreenVideoOverlay } from '../components/FullscreenVideoPlayer';
 import { OfficeMapSvg } from '../components/OfficeMapSvg';
 import { TimeRulesEditor } from '../components/TimeRulesEditor';
 import { TutorialModal } from '../components/TutorialModal';
+import { Clipboard } from '../components/Clipboard';
+import { NewspaperIntro } from '../components/NewspaperIntro';
 import {
   EventClipOverlay,
   GameEventClipKey,
@@ -50,7 +52,21 @@ function formatTime(sec: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
+/** Ajusta o zoom da interface conforme a largura da TV (base: 1400px). */
+function useTvZoom(): number {
+  const calc = () => Math.min(2.6, Math.max(1, window.innerWidth / 1400));
+  const [zoom, setZoom] = useState(calc);
+  useEffect(() => {
+    const onResize = () => setZoom(calc());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return zoom;
+}
+
 export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate }) => {
+  const tvZoom = useTvZoom();
+  const [showNewspaper, setShowNewspaper] = useState(false);
   const [tvState, setTvState] = useState<TvGameState | null>(null);
   const [error, setError] = useState('');
   const [muted, setMuted] = useState(false);
@@ -76,6 +92,9 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       prevCountRef.current = state.players.length;
 
       const phaseChanged = Boolean(prevPhaseRef.current && prevPhaseRef.current !== state.phase);
+      if (prevPhaseRef.current === 'lobby' && (state.phase === 'trailer' || state.phase === 'roles')) {
+        setShowNewspaper(true);
+      }
       if (phaseChanged) {
         if (state.phase === 'plantao') {
           if (state.plantao?.victimId && !state.plantao.savedByDoctor) {
@@ -191,7 +210,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
 
   if (error) {
     return (
-      <div className="tv-shell" style={{ alignItems: 'center', justifyContent: 'center' }}>
+      <div className="tv-shell" style={{ alignItems: 'center', justifyContent: 'center', zoom: tvZoom }}>
         <div className="cartoon-box col-gap" style={{ maxWidth: 520, textAlign: 'center', padding: 28 }}>
           <h2 style={{ fontSize: 32 }}>Ops!</h2>
           <p style={{ fontSize: 20 }}>{error}</p>
@@ -205,7 +224,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
 
   if (!tvState) {
     return (
-      <div className="tv-shell" style={{ alignItems: 'center', justifyContent: 'center' }}>
+      <div className="tv-shell" style={{ alignItems: 'center', justifyContent: 'center', zoom: tvZoom }}>
         <div className="cartoon-box" style={{ fontSize: 22, padding: 28 }}>Conectando ao escritório...</div>
       </div>
     );
@@ -228,7 +247,10 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
   };
 
   return (
-    <div className={`tv-shell ${tvState.blackoutActive && tvState.phase === 'expediente' ? 'blackout' : ''}`}>
+    <div
+      className={`tv-shell ${tvState.blackoutActive && tvState.phase === 'expediente' ? 'blackout' : ''}`}
+      style={{ zoom: tvZoom }}
+    >
       {/* Top Bar */}
       <div className="tv-topbar">
         <div className="row-gap">
@@ -322,16 +344,13 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
           </div>
 
           <div className="col-gap">
-            <div className="cartoon-box col-gap" style={{ padding: 20 }}>
-              <div className="row-gap" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-                <h2 style={{ fontSize: 28 }}>Fichas Criminais na Sala ({tvState.players.length}/16)</h2>
-                <span className="pill" style={{ fontSize: 16, padding: '6px 14px' }}>
-                  Revelar papel ao demitir: {tvState.rules.revealRoleOnVote ? 'Sim' : 'Não (Difícil)'}
-                </span>
-              </div>
-
+            <Clipboard
+              title={`Fichas Criminais na Sala (${tvState.players.length}/16)`}
+              subtitle={`Revelar papel ao demitir: ${tvState.rules.revealRoleOnVote ? 'Sim' : 'Não (Difícil)'}`}
+              stamp="CONFIDENCIAL"
+            >
               {tvState.players.length === 0 ? (
-                <div style={{ padding: 34, textAlign: 'center', color: '#b8a68a', fontWeight: 700, fontSize: 20 }}>
+                <div className="clipboard-empty">
                   Aguardando o primeiro agente escanear o QR Code e escolher sua ficha exclusiva...
                 </div>
               ) : (
@@ -341,7 +360,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
                   ))}
                 </div>
               )}
-            </div>
+            </Clipboard>
 
             <div className="cartoon-box col-gap" style={{ padding: 20 }}>
               <h3 style={{ fontSize: 24 }}>⚙️ Configurar Tempos e Regras Iniciais</h3>
@@ -376,7 +395,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       )}
 
       {/* PHASE: TRAILER */}
-      {tvState.phase === 'trailer' && (
+      {tvState.phase === 'trailer' && !showNewspaper && (
         <FullscreenVideoOverlay
           src="/media/intro-trailer.mp4"
           badge="🎬 ARQUIVO CONFIDENCIAL • TRAILER DE ABERTURA"
@@ -404,8 +423,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
         <div className="tv-map-grid">
           <OfficeMapSvg blackoutActive={tvState.blackoutActive} maxHeight="74vh" />
           <div className="col-gap">
-            <div className="cartoon-box col-gap">
-              <h2 style={{ fontSize: 28 }}>Fichas dos Agentes (Localizações em Segredo)</h2>
+            <Clipboard title="Fichas dos Agentes" subtitle="Localizações em segredo" stamp="EM CAMPO">
               <div className="player-grid-tv">
                 {tvState.players.map((p) => (
                   <CrimeDossierCard
@@ -418,7 +436,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
                   />
                 ))}
               </div>
-            </div>
+            </Clipboard>
             {tvState.reports.length > 0 && (
               <div className="cartoon-box col-gap">
                 <h2 style={{ fontSize: 26 }}><FileText size={24} /> Últimos Relatórios Registrados</h2>
@@ -504,11 +522,11 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
 
       {/* PHASE: ALIBI */}
       {tvState.phase === 'alibi' && (
-        <div className="cartoon-box col-gap">
-          <h2 style={{ fontSize: 34 }}>📝 Preencham seus Álibis no Celular</h2>
-          <p style={{ margin: 0, color: '#d4c09b', fontWeight: 700, fontSize: 21 }}>
-            Marquem onde estavam e o que faziam — verdade ou mentira!
-          </p>
+        <Clipboard
+          title="📝 Preencham seus Álibis no Celular"
+          subtitle="Marquem onde estavam e o que faziam — verdade ou mentira!"
+          stamp="DECLARAÇÃO"
+        >
           <div className="player-grid-tv">
             {tvState.players
               .filter((p) => p.alive)
@@ -523,7 +541,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
                 />
               ))}
           </div>
-        </div>
+        </Clipboard>
       )}
 
       {/* PHASE: REUNIÃO */}
@@ -707,8 +725,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
           <MeetingTableScene title="VOTAÇÃO DO RH" maxHeight="70vh" />
           <div className="cartoon-box col-gap">
             {!tvState.voteResult ? (
-              <>
-                <h2 style={{ fontSize: 34 }}>🗳️ Votação Aberta nos Celulares</h2>
+              <Clipboard title="🗳️ Votação Aberta nos Celulares" subtitle="Cada ficha é um suspeito" stamp="URNA ABERTA">
                 <div className="player-grid-tv">
                   {tvState.players
                     .filter((p) => p.alive)
@@ -723,7 +740,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
                       />
                     ))}
                 </div>
-              </>
+              </Clipboard>
             ) : (
               <div className="col-gap">
                 <div
@@ -791,8 +808,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
             )}
           </div>
 
-          <div className="cartoon-box col-gap">
-            <h2 style={{ fontSize: 30 }}><Trophy size={26} /> Fichas Criminais Reveladas</h2>
+          <Clipboard title="Fichas Criminais Reveladas" subtitle="Caso encerrado" stamp="ARQUIVADO">
             <div className="player-grid-tv">
               {tvState.players.map((p) => (
                 <CrimeDossierCard
@@ -804,7 +820,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
                 />
               ))}
             </div>
-          </div>
+          </Clipboard>
         </div>
       )}
 
@@ -822,6 +838,14 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
           clipKey={activeClip}
           tvMuted={muted}
           onDone={() => setActiveClip(null)}
+        />
+      )}
+
+      {showNewspaper && (
+        <NewspaperIntro
+          roomCode={tvState.roomCode}
+          players={tvState.players}
+          onDone={() => setShowNewspaper(false)}
         />
       )}
 
