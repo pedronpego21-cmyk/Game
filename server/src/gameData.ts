@@ -37,7 +37,7 @@ export const DEFAULT_RULES: GameRules = {
   votacaoSeconds: 30,
 };
 
-export const ROOMS: Record<RoomId, RoomDefinition> = {
+export const ROOMS: Record<Extract<RoomId, 'recepcao' | 'copa' | 'ti' | 'rh' | 'arquivo' | 'almoxarifado' | 'diretoria' | 'reuniao'>, RoomDefinition> = {
   recepcao: {
     id: 'recepcao',
     name: 'Recepção',
