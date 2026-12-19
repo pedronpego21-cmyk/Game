@@ -31,3 +31,11 @@ npm test
 - **Versão 2**: 8 minijogos interativos de celular, inventário (máx. 3 itens), trancas em Diretoria/Arquivo, barra de quests da firma (incluindo quests falsas para assassinos e progresso por fantasmas), quadro de álibis e pistas para testemunhas.
 - **Versão 3**: Sistema de 5 cartas (`Em branco`, `Verificar item`, `Questionar`, `Câmera de segurança`, `Silêncio, estagiário`), blefe de itens, `Disjuntor`, `Crachá clonado`, chat secreto entre dois assassinos e interrogatório real do Detetive.
 - **Versão 4**: Visual cartoon de firma sem sangue, planta ilustrada do escritório, avatares temáticos, efeitos sonoros sintetizados via Web Audio API e opção de **Completar com Bots** no lobby para testes.
+
+## Novidades
+
+- **Equilíbrio de assassinos**: 6–8 jogadores = 1 assassino, 9–12 = 2, 13–16 = 3.
+- **Poderes de fantasma**: uma vez por rodada, o fantasma sussurra uma pista a um vivo ("algo estranho" / "parece segura") ou assombra um cômodo.
+- **Prêmios da Noite**: estatísticas e prêmios no fim da partida (TV e celular), com compartilhamento por WhatsApp e convite pelo lobby.
+- **Animação de demissão**: ficha rasgada, carimbo "DEMITIDO" e crachá que revela o papel.
+- **Trilha ambiente** sintetizada com tensão crescente, volumes separados de música e efeitos, modo daltônico e fonte legível (botão ⚙️).

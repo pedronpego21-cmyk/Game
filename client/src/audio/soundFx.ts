@@ -1,3 +1,5 @@
+import { getSettings } from './settings';
+
 class SoundFxEngine {
   private ctx: AudioContext | null = null;
   public muted = false;
@@ -31,7 +33,8 @@ class SoundFxEngine {
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.02);
+    const level = Math.max(0.0015, gainVal * getSettings().sfxVolume);
+    gain.gain.exponentialRampToValueAtTime(level, now + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
     osc.connect(gain);
     gain.connect(ctx.destination);

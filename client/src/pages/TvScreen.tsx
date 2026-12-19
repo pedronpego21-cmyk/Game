@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Volume2, VolumeX, Zap, ShieldCheck, Search, Trophy, AlertTriangle, BookOpen, FileText, Play } from 'lucide-react';
-import { PublicCardEvent, TvGameState } from '@shared/types';
+import { Settings, Volume2, VolumeX, Zap, ShieldCheck, Search, Trophy, AlertTriangle, BookOpen, FileText, Play } from 'lucide-react';
+import { PublicCardEvent, TvGameState, VoteResult } from '@shared/types';
 import { emitAck, getSocket } from '../socket';
 import { CARDS_CLIENT, ROLE_INFO, ROOMS_CLIENT } from '../data/catalog';
 import { AvatarBadge } from '../components/AvatarBadge';
@@ -14,6 +14,10 @@ import { Clipboard } from '../components/Clipboard';
 import { NewspaperIntro } from '../components/NewspaperIntro';
 import { NewspaperTrailer } from '../components/NewspaperTrailer';
 import { CardPlayOverlay } from '../components/CardPlayOverlay';
+import { FiredOverlay } from '../components/FiredOverlay';
+import { NightAwards } from '../components/NightAwards';
+import { SettingsPanel } from '../components/SettingsPanel';
+import { ambientMusic } from '../audio/ambientMusic';
 import {
   EventClipOverlay,
   GameEventClipKey,
@@ -103,6 +107,8 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
   const shellRef = useRef<HTMLDivElement>(null);
   useFitToScreen(shellRef);
   const [showNewspaper, setShowNewspaper] = useState(false);
+  const [firedResult, setFiredResult] = useState<VoteResult | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
   const [cardQueue, setCardQueue] = useState<PublicCardEvent[]>([]);
   const firstStateRef = useRef(true);
   const [tvState, setTvState] = useState<TvGameState | null>(null);
@@ -197,7 +203,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
           setActiveClip('tie_skip');
         } else {
           soundFx.plantaoBad();
-          setActiveClip('fired_assassin');
+          setFiredResult(state.voteResult);
         }
       }
       if (state.phase === 'lobby') {
@@ -265,8 +271,37 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
     tvState?.serverNow ?? Date.now()
   );
 
+  // ---- Trilha ambiente: toca durante a partida e fica mais tensa quando o tempo acaba ----
+  const musicPhase = tvState?.phase ?? null;
+  useEffect(() => {
+    const shouldPlay = musicPhase !== null && musicPhase !== 'trailer' && musicPhase !== 'fim';
+    if (shouldPlay) ambientMusic.start();
+    else ambientMusic.stop();
+  }, [musicPhase]);
+  useEffect(() => () => ambientMusic.stop(), []);
+  useEffect(() => {
+    const wake = () => ambientMusic.resume();
+    window.addEventListener('pointerdown', wake);
+    window.addEventListener('keydown', wake);
+    return () => {
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('keydown', wake);
+    };
+  }, []);
+  useEffect(() => {
+    const dur = tvState?.phaseDurationSeconds ?? 0;
+    if (!tvState?.phaseEndsAt || dur <= 0) {
+      ambientMusic.setTension(musicPhase === 'votacao' ? 0.5 : 0.15);
+      return;
+    }
+    const base = musicPhase === 'ataque' || musicPhase === 'votacao' ? 0.25 : 0;
+    const elapsed = Math.min(1, Math.max(0, 1 - secondsLeft / dur));
+    ambientMusic.setTension(Math.min(1, base + elapsed * elapsed * (1 - base)));
+  }, [secondsLeft, tvState?.phaseDurationSeconds, tvState?.phaseEndsAt, musicPhase]);
+
   const toggleMute = () => {
     soundFx.muted = !muted;
+    ambientMusic.setMuted(!muted);
     setMuted(!muted);
   };
 
@@ -351,6 +386,9 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
           <button type="button" className="btn-ghost" onClick={() => setShowTutorial(true)}>
             <BookOpen size={20} /> Tutorial
           </button>
+          <button type="button" className="btn-ghost" onClick={() => setShowSettings(true)} title="Ajustes (música, efeitos, acessibilidade)">
+            <Settings size={22} />
+          </button>
           <button type="button" className="btn-ghost" onClick={toggleMute} title="Som da TV">
             {muted ? <VolumeX size={24} /> : <Volume2 size={24} />}
           </button>
@@ -369,6 +407,12 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
           <div className="quest-bar-outer">
             <div className="quest-bar-inner" style={{ width: `${questPct}%` }} />
           </div>
+        </div>
+      )}
+
+      {tvState.hauntedRooms.length > 0 && tvState.phase !== 'lobby' && tvState.phase !== 'fim' && (
+        <div className="haunt-banner">
+          👻 Os fantasmas assombraram: {tvState.hauntedRooms.map((r) => ROOMS_CLIENT[r].name).join(', ')}
         </div>
       )}
 
@@ -840,7 +884,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
             className={`news-banner ${tvState.winner === 'employees' ? 'good' : ''}`}
             style={{ textAlign: 'center', padding: 28 }}
           >
-            <h2 style={{ fontSize: 44 }}>
+            <h2 className="fim-stamp" style={{ fontSize: 44 }}>
               {tvState.winner === 'employees'
                 ? '🏆 OS FUNCIONÁRIOS VENCERAM!'
                 : '🔪 OS ASSASSINOS DOMINARAM A FIRMA!'}
@@ -858,6 +902,12 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
               </button>
             )}
           </div>
+
+          {tvState.nightAwards.length > 0 && (
+            <Clipboard title="Prêmios da Noite" subtitle="Os destaques da partida" stamp="HALL DA FAMA">
+              <NightAwards awards={tvState.nightAwards} large />
+            </Clipboard>
+          )}
 
           <Clipboard title="Fichas Criminais Reveladas" subtitle="Caso encerrado" stamp="ARQUIVADO">
             <div className="player-grid-tv">
@@ -880,7 +930,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
         <div className="row-wrap" style={{ justifyContent: 'center', opacity: 0.9, fontSize: 16, fontWeight: 700 }}>
           <span><ShieldCheck size={18} style={{ verticalAlign: 'middle' }} /> Segredos protegidos no servidor</span>
           <span>•</span>
-          <span><AlertTriangle size={18} style={{ verticalAlign: 'middle' }} /> 6–9 jogadores: 1 Assassino | 10–16: 2 Assassinos</span>
+          <span><AlertTriangle size={18} style={{ verticalAlign: 'middle' }} /> 6–8 jogadores: 1 Assassino | 9–12: 2 | 13–16: 3</span>
         </div>
       )}
 
@@ -898,7 +948,31 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
         />
       )}
 
-      {!activeClip && !showNewspaper && cardQueue.length > 0 && (
+      {tvState.phase === 'fim' && !activeClip && (
+        <div className={`confetti ${tvState.winner === 'assassins' ? 'ash' : ''}`} aria-hidden="true">
+          {Array.from({ length: 46 }).map((_, i) => (
+            <span
+              key={i}
+              style={{
+                left: `${(i * 37) % 100}%`,
+                background: ['#f4e8d1', '#dc2626', '#e6d5b8', '#fbbf24', '#60a5fa'][i % 5],
+                animationDuration: `${4 + (i % 7)}s`,
+                animationDelay: `${(i % 9) * 0.45}s`,
+                ['--dx' as string]: `${((i % 5) - 2) * 6}vw`,
+                ['--rot' as string]: `${(i % 2 ? 1 : -1) * (360 + i * 20)}deg`,
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {firedResult && !activeClip && !showNewspaper && (
+        <FiredOverlay result={firedResult} onDone={() => setFiredResult(null)} />
+      )}
+
+      <SettingsPanel open={showSettings} onClose={() => setShowSettings(false)} showMusic />
+
+      {!activeClip && !showNewspaper && !firedResult && cardQueue.length > 0 && (
         <CardPlayOverlay
           key={cardQueue[0].id}
           event={cardQueue[0]}

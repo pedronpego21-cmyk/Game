@@ -28,6 +28,8 @@ import { OfficeMapSvg } from '../components/OfficeMapSvg';
 import { MinigameModal } from '../components/Minigames';
 import { TimeRulesEditor } from '../components/TimeRulesEditor';
 import { TutorialModal } from '../components/TutorialModal';
+import { SettingsPanel } from '../components/SettingsPanel';
+import { NightAwards } from '../components/NightAwards';
 import { soundFx } from '../audio/soundFx';
 
 const LAST_ROOM_KEY = 'project_assassin_last_room';
@@ -36,6 +38,10 @@ const TUTORIAL_SEEN_KEY = 'rf_tutorial_seen_v1';
 interface PhoneScreenProps {
   initialRoomCode?: string;
   onNavigate: (path: string) => void;
+}
+
+function shareWhatsApp(text: string): void {
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
 }
 
 export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => {
@@ -67,6 +73,9 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
 
   // Alibi form
   const [alibiRoom, setAlibiRoom] = useState<RoomId>('recepcao');
+  const [showSettings, setShowSettings] = useState(false);
+  const [ghostTarget, setGhostTarget] = useState<string>('');
+  const [ghostRoom, setGhostRoom] = useState<RoomId>('copa');
   const [alibiAction, setAlibiAction] = useState('Fazendo minha quest');
 
   // Card play modal
@@ -481,6 +490,16 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
             type="button"
             className="btn-ghost"
             style={{ padding: '5px 8px', fontSize: 12 }}
+            onClick={() => setShowSettings(true)}
+            title="Ajustes e acessibilidade"
+            aria-label="Ajustes"
+          >
+            ⚙️
+          </button>
+          <button
+            type="button"
+            className="btn-ghost"
+            style={{ padding: '5px 8px', fontSize: 12 }}
             onClick={() => setShowTutorial(true)}
             title="Como Jogar"
           >
@@ -497,11 +516,99 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
       {toast && <div className="error-inline">{toast}</div>}
 
       {isGhost && playerState.phase !== 'fim' && (
-        <div className="cartoon-box" style={{ background: '#171415', borderColor: '#52525b', padding: 10 }}>
+        <div className="cartoon-box col-gap ghost-panel" style={{ padding: 12 }}>
           <strong>👻 Você foi afastado(a) e virou Fantasma!</strong>
           <div style={{ fontSize: 13, fontWeight: 700, color: '#b8a68a' }}>
-            Continue fazendo suas quests para ajudar os colegas, mas você não pode falar nem votar.
+            Continue fazendo suas quests para ajudar a firma. Você não fala nem vota, mas pode agir uma vez por rodada:
           </div>
+          {['expediente', 'ataque', 'reuniao'].includes(playerState.phase) ? (
+            playerState.ghostPowerUsed ? (
+              <div style={{ fontWeight: 800, color: '#a5b4fc' }}>✓ Poder usado nesta rodada. Volta na próxima!</div>
+            ) : (
+              <div className="col-gap">
+                <label>
+                  <strong style={{ fontSize: 13 }}>Cômodo</strong>
+                  <select
+                    className="select-field"
+                    value={ghostRoom}
+                    onChange={(e) => setGhostRoom(e.target.value as RoomId)}
+                    style={{ marginTop: 4 }}
+                  >
+                    {ROOM_LIST_CLIENT.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {playerState.phase !== 'reuniao' && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => runAction('player:ghostHaunt', { roomId: ghostRoom })}
+                  >
+                    🕯️ Assombrar este cômodo
+                  </button>
+                )}
+                <label>
+                  <strong style={{ fontSize: 13 }}>Sussurrar para</strong>
+                  <select
+                    className="select-field"
+                    value={ghostTarget}
+                    onChange={(e) => setGhostTarget(e.target.value)}
+                    style={{ marginTop: 4 }}
+                  >
+                    <option value="">Escolha um colega vivo…</option>
+                    {playerState.players
+                      .filter((p) => p.alive)
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <div className="ghost-power-grid">
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    disabled={!ghostTarget}
+                    onClick={() =>
+                      runAction('player:ghostWhisper', { targetId: ghostTarget, roomId: ghostRoom, kind: 'suspeita' })
+                    }
+                  >
+                    😨 “Algo estranho aqui…”
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    disabled={!ghostTarget}
+                    onClick={() =>
+                      runAction('player:ghostWhisper', { targetId: ghostTarget, roomId: ghostRoom, kind: 'segura' })
+                    }
+                  >
+                    😌 “Parece segura”
+                  </button>
+                </div>
+                <small>Dica: você pode mentir. Ninguém sabe se o sussurro é verdade.</small>
+              </div>
+            )
+          ) : (
+            <div style={{ fontSize: 13, fontWeight: 700, color: '#a5b4fc' }}>
+              Seus poderes ficam disponíveis no Expediente, no Ataque e na Reunião.
+            </div>
+          )}
+        </div>
+      )}
+
+      {!isGhost && playerState.ghostWhispers.length > 0 && playerState.phase !== 'lobby' && playerState.phase !== 'fim' && (
+        <div className="col-gap">
+          {playerState.ghostWhispers.slice(-3).map((w) => (
+            <div key={w.id} className="whisper-card">
+              <small style={{ color: '#a5b4fc' }}>Rodada {w.round}</small>
+              <div>{w.text}</div>
+            </div>
+          ))}
         </div>
       )}
 
@@ -515,6 +622,18 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                 ? 'Você é o Anfitrião! Ajuste os tempos e regras e inicie quando todos entrarem.'
                 : 'Aguardando o Anfitrião iniciar a partida...'}
             </p>
+            <button
+              type="button"
+              className="btn-success"
+              style={{ alignSelf: 'center' }}
+              onClick={() =>
+                shareWhatsApp(
+                  `🕵️ Vem jogar Reunião da Firma comigo! Entre na sala ${playerState.roomCode}: ${window.location.origin}/play/${playerState.roomCode}`
+                )
+              }
+            >
+              📲 Convidar pelo WhatsApp
+            </button>
             <button
               type="button"
               className="btn-ghost"
@@ -619,8 +738,13 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
       {/* ==================== ROLES REVEAL ==================== */}
       {playerState.phase === 'roles' && roleInfo && (
         <div
-          className="cartoon-box col-gap"
-          style={{ background: roleInfo.bg, borderColor: roleInfo.color, textAlign: 'center' }}
+          className="cartoon-box col-gap role-reveal"
+          style={{
+            background: roleInfo.bg,
+            borderColor: roleInfo.color,
+            textAlign: 'center',
+            ['--role-glow' as string]: `${roleInfo.color}88`,
+          }}
         >
           <span className="pill dark" style={{ alignSelf: 'center' }}>
             CONFIDENCIAL — NÃO MOSTRE A NINGUÉM
@@ -1385,6 +1509,27 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
               : '🔪 Vitória dos Assassinos!'}
           </h2>
           <p style={{ fontWeight: 700 }}>{playerState.winReason}</p>
+          {playerState.nightAwards.length > 0 && (
+            <div className="col-gap" style={{ textAlign: 'left' }}>
+              <h3 style={{ textAlign: 'center' }}>🏅 Prêmios da Noite</h3>
+              <NightAwards awards={playerState.nightAwards} />
+            </div>
+          )}
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() =>
+              shareWhatsApp(
+                `${playerState.winner === 'employees' ? '🏆 Os funcionários venceram' : '🔪 Os assassinos dominaram a firma'} na Reunião da Firma!` +
+                  (playerState.nightAwards.length
+                    ? '\n' + playerState.nightAwards.map((a) => `${a.emoji} ${a.title}: ${a.playerName} (${a.detail})`).join('\n')
+                    : '') +
+                  `\nBora jogar? ${window.location.origin}`
+              )
+            }
+          >
+            📲 Compartilhar no WhatsApp
+          </button>
           {playerState.self.isHost && (
             <button
               type="button"
@@ -1397,6 +1542,8 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
           )}
         </div>
       )}
+
+      <SettingsPanel open={showSettings} onClose={() => setShowSettings(false)} />
 
       {/* ==================== MINIGAME MODAL ==================== */}
       {activeMinigameQuest && (

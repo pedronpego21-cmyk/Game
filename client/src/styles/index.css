@@ -1779,3 +1779,216 @@ html:has(.tv-viewport), body:has(.tv-viewport) { overflow: hidden; height: 100%;
   .home-history-heading { align-items: flex-start; flex-direction: column; }
   .home-match-top { flex-direction: column; }
 }
+
+/* ============ AJUSTES / ACESSIBILIDADE ============ */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.75);
+}
+.settings-panel { width: min(520px, 100%); font-size: 16px; }
+.settings-row { display: grid; grid-template-columns: 1fr 1.4fr auto; align-items: center; gap: 12px; font-weight: 700; }
+.settings-row input[type='range'] { width: 100%; accent-color: var(--red-bright); }
+.settings-toggle { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.settings-toggle input { width: 22px; height: 22px; margin-top: 2px; accent-color: var(--red-bright); }
+.settings-toggle span { display: flex; flex-direction: column; gap: 2px; }
+
+/* Modo daltônico: vermelho→laranja, verde→azul e símbolos extras */
+html.cb-mode {
+  --red: #d97706;
+  --red-bright: #f59e0b;
+  --red-deep: #78350f;
+}
+html.cb-mode .btn-success { background: linear-gradient(180deg, #2563eb, #1d4ed8) !important; border-color: #1e3a8a !important; color: #fff !important; }
+html.cb-mode .btn-success::before { content: '✔ '; }
+html.cb-mode .btn-primary::before { content: '▲ '; }
+html.cb-mode .pill.green { background: #1e3a8a !important; border-color: #60a5fa !important; color: #dbeafe !important; }
+html.cb-mode .pill.green::before { content: '✔ '; }
+html.cb-mode .pill.red { background: #78350f !important; border-color: #fbbf24 !important; color: #fef3c7 !important; }
+html.cb-mode .pill.red::before { content: '✖ '; }
+html.cb-mode .quest-bar-inner { background: linear-gradient(90deg, #1d4ed8, #60a5fa) !important; }
+html.cb-mode .error-inline::before { content: '✖ '; font-weight: 800; }
+html.cb-mode .news-banner { border-color: #f59e0b; }
+html.cb-mode .news-banner.good { border-color: #3b82f6; }
+html.cb-mode .crime-dossier-card.paper .dossier-tag.red { background: rgba(217, 119, 6, 0.18); color: #78350f; border-color: rgba(217, 119, 6, 0.6); }
+
+/* Fonte legível */
+html.font-readable body,
+html.font-readable button,
+html.font-readable input,
+html.font-readable select,
+html.font-readable textarea,
+html.font-readable h1, html.font-readable h2, html.font-readable h3, html.font-readable h4,
+html.font-readable .clipboard-title, html.font-readable .home-title, html.font-readable .np-headline,
+html.font-readable .cp-name, html.font-readable .cp-actor, html.font-readable .home-facts strong {
+  font-family: 'Atkinson Hyperlegible', 'Verdana', 'Tahoma', 'Segoe UI', system-ui, sans-serif !important;
+  letter-spacing: 0.01em;
+}
+
+/* ============ SUSSURROS E PODERES DOS FANTASMAS ============ */
+.ghost-panel { background: #12101a !important; border-color: #6b6b8a !important; }
+.ghost-power-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.whisper-card {
+  padding: 10px 12px;
+  border-left: 4px solid #a5b4fc;
+  background: rgba(99, 102, 241, 0.12);
+  font-weight: 700;
+  font-size: 14px;
+  color: #e0e7ff;
+  animation: whisperIn 0.6s ease both;
+}
+@keyframes whisperIn { from { opacity: 0; transform: translateX(-12px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+.haunt-banner {
+  text-align: center;
+  font-weight: 800;
+  font-size: 22px;
+  padding: 10px 16px;
+  color: #e0e7ff;
+  background: linear-gradient(90deg, transparent, rgba(99, 102, 241, 0.28), transparent);
+  border-top: 1px solid rgba(165, 180, 252, 0.4);
+  border-bottom: 1px solid rgba(165, 180, 252, 0.4);
+  animation: hauntPulse 2.4s ease-in-out infinite;
+}
+@keyframes hauntPulse { 50% { opacity: 0.6; } }
+
+/* ============ PRÊMIOS DA NOITE ============ */
+.awards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.awards-grid.large { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 18px; }
+.award-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  color: #1f1710;
+  background: #fbf5e2;
+  border: 1.5px solid #b9a67d;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5);
+  animation: awardIn 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.award-emoji { position: absolute; top: -14px; right: -8px; font-size: 34px; transform: rotate(12deg); }
+.award-title { font-family: 'Special Elite', monospace; font-size: 17px; color: #7f1d1d; }
+.award-name { font-weight: 800; font-size: 19px; }
+.award-detail { font-size: 14px; font-weight: 700; color: #4a3a28; }
+.awards-grid.large .award-title { font-size: 24px; }
+.awards-grid.large .award-name { font-size: 28px; }
+.awards-grid.large .award-detail { font-size: 20px; }
+@keyframes awardIn { from { opacity: 0; transform: translateY(30px) rotate(-3deg) scale(0.9); } to { opacity: 1; transform: none; } }
+
+/* ============ FIM DE JOGO: CARIMBO + CONFETE ============ */
+.fim-stamp { animation: stampSlam 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.1) 0.2s both; }
+@keyframes stampSlam {
+  0% { opacity: 0; transform: scale(3.2) rotate(-14deg); }
+  70% { opacity: 1; transform: scale(0.96) rotate(-3deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-2deg); }
+}
+.confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 90; }
+.confetti span {
+  position: absolute;
+  top: -5vh;
+  width: 1.2vh;
+  height: 2.4vh;
+  opacity: 0.9;
+  animation: confettiFall linear infinite;
+}
+.confetti.ash span { background: #7f1d1d !important; width: 0.8vh; height: 0.8vh; border-radius: 50%; opacity: 0.7; }
+@keyframes confettiFall {
+  to { transform: translate3d(var(--dx, 0), 110vh, 0) rotate(var(--rot, 720deg)); }
+}
+
+/* ============ DEMISSÃO (ficha rasgada) ============ */
+.fo-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 160;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 45%, rgba(80, 10, 14, 0.82), rgba(3, 2, 3, 0.94) 72%);
+  animation: foBackdrop var(--fo-dur, 7600ms) ease both;
+  cursor: pointer;
+  overflow: hidden;
+}
+.fo-stage { display: flex; align-items: center; gap: 6vw; }
+.fo-ficha {
+  position: relative;
+  width: 34vh;
+  height: 50vh;
+  animation: foDrop 0.9s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+.fo-half {
+  position: absolute;
+  inset: 0;
+  padding: 2vh;
+  color: #1f1710;
+  background: repeating-linear-gradient(180deg, transparent 0 3vh, rgba(120, 90, 40, 0.16) 3vh calc(3vh + 1px)), #fbf5e2;
+  border: 2px solid #b9a67d;
+  box-shadow: 0 2vh 5vh rgba(0, 0, 0, 0.8);
+}
+.fo-ficha-inner { display: flex; flex-direction: column; align-items: center; gap: 1.6vh; }
+.fo-ficha-head { font-weight: 800; font-size: 1.5vh; letter-spacing: 0.12em; text-align: center; color: #6b5a3c; }
+.fo-name { font-family: 'Special Elite', monospace; font-size: 3.6vh; text-align: center; }
+.fo-left { clip-path: polygon(0 0, 58% 0, 46% 22%, 56% 41%, 44% 63%, 55% 82%, 47% 100%, 0 100%); animation: foTearL 1.1s ease-in 3.2s both; }
+.fo-right { clip-path: polygon(58% 0, 100% 0, 100% 100%, 47% 100%, 55% 82%, 44% 63%, 56% 41%, 46% 22%); animation: foTearR 1.1s ease-in 3.2s both; }
+.fo-stamp {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  z-index: 3;
+  font-family: 'Special Elite', monospace;
+  font-size: 7.4vh;
+  color: #b91c1c;
+  border: 0.8vh solid #b91c1c;
+  padding: 0 1.4vh;
+  white-space: nowrap;
+  transform: translate(-50%, -50%) rotate(-14deg);
+  animation: foStamp 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.1) 1.5s both, foStampOut 0.4s ease 3.3s forwards;
+  mix-blend-mode: multiply;
+}
+.fo-badge {
+  width: 36vh;
+  padding: 3vh 2vh;
+  text-align: center;
+  perspective: 1200px;
+  background: #151012;
+  border: 0.5vh solid #e6d5b8;
+  border-radius: 1.4vh;
+  opacity: 0;
+  animation: foBadgeIn 0.7s ease 4.1s both;
+}
+.fo-badge.bad { box-shadow: 0 0 6vh rgba(239, 68, 68, 0.6); }
+.fo-badge-flip { position: relative; height: 14vh; transform-style: preserve-3d; animation: foFlip 0.8s ease 4.9s both; }
+.fo-badge-face {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  backface-visibility: hidden;
+  font-family: 'Special Elite', monospace;
+}
+.fo-badge-back { font-size: 9vh; color: #a6957a; }
+.fo-badge-front { transform: rotateY(180deg); font-size: 4.4vh; line-height: 1.1; }
+
+@keyframes foBackdrop { 0% { opacity: 0; } 6% { opacity: 1; } 94% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes foDrop { from { transform: translateY(-90vh) rotate(-8deg); } to { transform: none; } }
+@keyframes foStamp { from { opacity: 0; transform: translate(-50%, -50%) rotate(-14deg) scale(3.4); } to { opacity: 0.92; transform: translate(-50%, -50%) rotate(-14deg) scale(1); } }
+@keyframes foStampOut { to { opacity: 0; } }
+@keyframes foTearL { to { transform: translate(-9vh, 22vh) rotate(-16deg); opacity: 0.2; } }
+@keyframes foTearR { to { transform: translate(9vh, 26vh) rotate(18deg); opacity: 0.2; } }
+@keyframes foBadgeIn { from { opacity: 0; transform: translateX(8vw); } to { opacity: 1; transform: none; } }
+@keyframes foFlip { to { transform: rotateY(180deg); } }
+
+/* ============ REVELAÇÃO DE PAPEL (celular) ============ */
+.role-reveal {
+  animation: roleReveal 1.1s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  box-shadow: 0 0 40px var(--role-glow, rgba(220, 38, 38, 0.5));
+}
+@keyframes roleReveal {
+  0% { transform: perspective(900px) rotateY(90deg) scale(0.8); opacity: 0; }
+  60% { transform: perspective(900px) rotateY(-8deg) scale(1.03); opacity: 1; }
+  100% { transform: perspective(900px) rotateY(0) scale(1); }
+}
