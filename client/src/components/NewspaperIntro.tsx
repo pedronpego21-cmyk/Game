@@ -25,10 +25,13 @@ export const NewspaperIntro: React.FC<NewspaperIntroProps> = ({
   onDone,
   durationMs = 7200,
 }) => {
+  const onDoneRef = React.useRef(onDone);
+  onDoneRef.current = onDone;
+
   useEffect(() => {
-    const id = window.setTimeout(onDone, durationMs);
+    const id = window.setTimeout(() => onDoneRef.current(), durationMs);
     return () => window.clearTimeout(id);
-  }, [onDone, durationMs]);
+  }, [durationMs]);
 
   const suspects = players.slice(0, 8);
 

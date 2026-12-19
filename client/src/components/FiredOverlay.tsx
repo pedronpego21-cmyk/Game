@@ -15,10 +15,13 @@ interface FiredOverlayProps {
  * (se o modo revela papéis) o crachá vira mostrando quem a pessoa realmente era.
  */
 export const FiredOverlay: React.FC<FiredOverlayProps> = ({ result, onDone, durationMs = 7600 }) => {
+  const onDoneRef = React.useRef(onDone);
+  onDoneRef.current = onDone;
+
   useEffect(() => {
-    const id = window.setTimeout(onDone, durationMs);
+    const id = window.setTimeout(() => onDoneRef.current(), durationMs);
     return () => window.clearTimeout(id);
-  }, [result.round, onDone, durationMs]);
+  }, [result.round, durationMs]);
 
   const role: Role | null = result.revealedRole;
   const info = role ? ROLE_INFO[role] : null;

@@ -34,10 +34,13 @@ function describe(ev: PublicCardEvent): { text: string; tone?: 'danger' | 'info'
 export const CardPlayOverlay: React.FC<CardPlayOverlayProps> = ({ event, onDone, durationMs = 5200 }) => {
   const [h, setH] = useState(() => window.innerHeight);
 
+  const onDoneRef = React.useRef(onDone);
+  onDoneRef.current = onDone;
+
   useEffect(() => {
-    const id = window.setTimeout(onDone, durationMs);
+    const id = window.setTimeout(() => onDoneRef.current(), durationMs);
     return () => window.clearTimeout(id);
-  }, [event.id, onDone, durationMs]);
+  }, [event.id, durationMs]);
 
   useEffect(() => {
     const onResize = () => setH(window.innerHeight);
