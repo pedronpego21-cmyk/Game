@@ -425,6 +425,19 @@ io.on('connection', (socket: Socket) => {
       )
   );
 
+  socket.on(
+    'player:ghostWhisper',
+    (payload: { targetId: string; roomId: RoomId; kind: 'suspeita' | 'segura' }, ack) =>
+      withPlayerRoom(
+        (room, pid) => room.ghostWhisper(pid, payload?.targetId, payload?.roomId, payload?.kind),
+        ack
+      )
+  );
+
+  socket.on('player:ghostHaunt', (payload: { roomId: RoomId }, ack) =>
+    withPlayerRoom((room, pid) => room.ghostHaunt(pid, payload?.roomId), ack)
+  );
+
   socket.on('player:toggleEndMeeting', (_payload, ack) =>
     withPlayerRoom((room, pid) => room.toggleEndMeeting(pid), ack)
   );

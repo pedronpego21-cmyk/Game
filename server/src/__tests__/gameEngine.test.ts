@@ -290,3 +290,57 @@ describe('GameRoom - Reunião da Firma', () => {
     assert.equal(room.getPlayerState(assassin.id)?.assassinChat.length, 1);
   });
 });
+
+describe('Equilíbrio, fantasmas e estatísticas', () => {
+  it('distribui 1/2/3 assassinos conforme o número de jogadores', () => {
+    const expected: Record<number, number> = { 6: 1, 8: 1, 9: 2, 12: 2, 13: 3, 16: 3 };
+    for (const [count, assassins] of Object.entries(expected)) {
+      const room = createTestRoom();
+      const ps = addPlayers(room, Number(count));
+      assert.equal(room.startGame(ps[0].id).ok, true);
+      room.skipTrailer(ps[0].id);
+      assert.equal(room.players.filter((p) => p.role === 'assassin').length, assassins, `${count} jogadores`);
+    }
+  });
+
+  it('fantasma sussurra/assombra uma vez por rodada e só fantasmas podem', () => {
+    const room = createTestRoom();
+    const ps = addPlayers(room, 6);
+    room.startGame(ps[0].id);
+    room.skipTrailer(ps[0].id);
+    room.startRoundExpediente();
+
+    const [ghost, living, other] = room.players;
+    // vivo não pode
+    assert.equal(room.ghostWhisper(ghost.id, living.id, 'copa', 'suspeita').ok, false);
+    ghost.alive = false;
+
+    assert.equal(room.ghostWhisper(ghost.id, living.id, 'copa', 'suspeita').ok, true);
+    assert.match(room.getPlayerState(living.id)!.ghostWhispers[0].text, /Copa/);
+    assert.equal(room.getPlayerState(ghost.id)!.ghostPowerUsed, true);
+    // segunda ação na mesma rodada é recusada
+    assert.equal(room.ghostHaunt(ghost.id, 'copa').ok, false);
+
+    // nova rodada libera o poder; assombrar avisa quem está no cômodo e a TV
+    room.startRoundExpediente();
+    other.currentRoomId = 'copa';
+    assert.equal(room.ghostHaunt(ghost.id, 'copa').ok, true);
+    assert.deepEqual(room.getTvState().hauntedRooms, ['copa']);
+    assert.match(room.getPlayerState(other.id)!.ghostWhispers.at(-1)!.text, /arrepio/);
+    // sussurro para fantasma é recusado
+    room.startRoundExpediente();
+    assert.equal(room.ghostWhisper(ghost.id, ghost.id, 'ti', 'segura').ok, false);
+  });
+
+  it('gera prêmios da noite apenas no fim do jogo', () => {
+    const room = createTestRoom();
+    const ps = addPlayers(room, 6);
+    room.startGame(ps[0].id);
+    room.skipTrailer(ps[0].id);
+    assert.deepEqual(room.getTvState().nightAwards, []);
+    room.players.find((p) => p.role !== 'assassin')!.questsCompleted = 3;
+    (room as unknown as { phase: string }).phase = 'fim';
+    const awards = room.getTvState().nightAwards;
+    assert.ok(awards.some((a) => a.id === 'funcionario' && a.detail.includes('3')));
+  });
+});

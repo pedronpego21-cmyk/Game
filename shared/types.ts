@@ -227,7 +227,27 @@ export interface VerifyItemResult {
   round: number;
 }
 
+export interface GhostWhisper {
+  id: string;
+  round: number;
+  text: string;
+}
+
+export interface NightAward {
+  id: string;
+  emoji: string;
+  title: string;
+  playerId: string;
+  playerName: string;
+  avatar: AvatarId;
+  detail: string;
+}
+
+export type GhostWhisperKind = 'suspeita' | 'segura';
+
 export interface TvGameState {
+  hauntedRooms: RoomId[];
+  nightAwards: NightAward[];
   roomCode: string;
   joinUrl: string;
   phase: Phase;
@@ -260,6 +280,10 @@ export interface TvGameState {
 }
 
 export interface PlayerGameState {
+  hauntedRooms: RoomId[];
+  nightAwards: NightAward[];
+  ghostPowerUsed: boolean;
+  ghostWhispers: GhostWhisper[];
   roomCode: string;
   selfId: string;
   playerToken: string;

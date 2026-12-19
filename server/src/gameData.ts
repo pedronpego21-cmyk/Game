@@ -247,7 +247,12 @@ export function getRoleDistribution(playerCount: number): {
   detective: number;
   doctor: number;
 } {
-  if (playerCount >= 10) {
+  // 6–8 jogadores: 1 assassino • 9–12: 2 assassinos • 13–16: 3 assassinos
+  // (antes: 1 até 9 e só 2 de 10 a 16 — grupos grandes ficavam muito favoráveis aos funcionários)
+  if (playerCount >= 13) {
+    return { assassins: 3, detective: 1, doctor: 1 };
+  }
+  if (playerCount >= 9) {
     return { assassins: 2, detective: 1, doctor: 1 };
   }
   return { assassins: 1, detective: 1, doctor: 1 };

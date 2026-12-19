@@ -8,9 +8,12 @@ import type {
   CaseReport,
   CaseReportTag,
   GameRules,
+  GhostWhisper,
+  GhostWhisperKind,
   InterrogationResult,
   ItemId,
   LobbyRoomMeta,
+  NightAward,
   Phase,
   PlantaoReport,
   PlayerGameState,
@@ -60,6 +63,7 @@ interface InternalPlayer {
   alibiSubmitted: { roomId: RoomId; actionText: string } | null;
   vote: string | 'skip' | null;
   verifyResults: VerifyItemResult[];
+  questsCompleted: number;
 }
 
 interface PendingAttack {
@@ -101,6 +105,13 @@ export class GameRoom {
   public players: InternalPlayer[] = [];
   public phaseEndsAt: number | null = null;
   public phaseDurationSeconds = 0;
+  // --- Fantasmas, histórico e estatísticas da noite ---
+  private ghostPowerRound: Record<string, number> = {};
+  private ghostWhispers: Record<string, GhostWhisper[]> = {};
+  private hauntedRooms: RoomId[] = [];
+  private voteHistory: VoteResult[] = [];
+  private killLog: { attackerId: string; victimId: string; round: number }[] = [];
+  private doctorSaves: Record<string, number> = {};
   private matchId: string | null = null;
   private matchStartedAt: number | null = null;
 
@@ -261,6 +272,7 @@ export class GameRoom {
       alibiSubmitted: null,
       vote: null,
       verifyResults: [],
+      questsCompleted: 0,
     };
     this.players.push(player);
     this.emit();
@@ -334,6 +346,7 @@ export class GameRoom {
         alibiSubmitted: null,
         vote: null,
         verifyResults: [],
+        questsCompleted: 0,
       });
     }
     this.emit();
@@ -485,12 +498,19 @@ export class GameRoom {
     this.voteResult = null;
     this.winner = null;
     this.winReason = null;
+    this.ghostPowerRound = {};
+    this.ghostWhispers = {};
+    this.hauntedRooms = [];
+    this.voteHistory = [];
+    this.killLog = [];
+    this.doctorSaves = {};
 
     for (const room of ROOM_LIST) {
       this.roomVisitorsThisRound[room.id] = new Set();
     }
 
     for (const p of this.players) {
+      p.questsCompleted = 0;
       p.alive = true;
       p.role = null;
       p.currentRoomId = null;
@@ -560,6 +580,7 @@ export class GameRoom {
     this.activeChallengeTimer = null;
     this.voteResult = null;
     this.meetingExtensionsUsed = 0;
+    this.hauntedRooms = [];
 
     for (const room of ROOM_LIST) {
       this.roomVisitorsThisRound[room.id] = new Set();
@@ -612,9 +633,12 @@ export class GameRoom {
         if (this.doctorProtectedId === target.id) {
           savedByDoctor = true;
           victim = target;
+          const doc = this.players.find((p) => p.role === 'doctor');
+          if (doc) this.doctorSaves[doc.id] = (this.doctorSaves[doc.id] ?? 0) + 1;
         } else {
           target.alive = false;
           victim = target;
+          this.killLog.push({ attackerId: attacker.id, victimId: target.id, round: this.round });
 
           // Witness clues if blackout wasn't used
           if (!this.blackoutThisRound) {
@@ -818,6 +842,8 @@ export class GameRoom {
       };
     }
 
+    if (this.voteResult) this.voteHistory.push(this.voteResult);
+
     if (this.aliveAssassins().length === 0) {
       this.scheduleTransition(7, () =>
         this.finishGame('employees', 'Todos os assassinos foram demitidos da firma!')
@@ -959,6 +985,7 @@ export class GameRoom {
     player.currentAction = `Fazendo ${quest.title}`;
 
     if (player.role !== 'assassin') {
+      player.questsCompleted += 1;
       this.questProgress = Math.min(this.questGoal, this.questProgress + 1);
       if (this.questProgress >= this.questGoal) {
         this.finishGame('employees', 'A barra de quests da firma atingiu 100%!');
@@ -978,6 +1005,155 @@ export class GameRoom {
 
     this.emit();
     return { ok: true };
+  }
+
+  // ==================== PODERES DOS FANTASMAS ====================
+
+  private ghostCanAct(ghostId: string): { ok: true; ghost: InternalPlayer } | { ok: false; error: string } {
+    if (!['expediente', 'ataque', 'reuniao'].includes(this.phase)) {
+      return { ok: false, error: 'Fantasmas só agem no Expediente, no Ataque ou na Reunião.' };
+    }
+    const ghost = this.getPlayer(ghostId);
+    if (!ghost) return { ok: false, error: 'Jogador não encontrado.' };
+    if (ghost.alive) return { ok: false, error: 'Apenas fantasmas têm esse poder.' };
+    if (this.ghostPowerRound[ghostId] === this.round) {
+      return { ok: false, error: 'Você já usou seu poder de fantasma nesta rodada.' };
+    }
+    return { ok: true, ghost };
+  }
+
+  private pushWhisper(targetId: string, text: string): void {
+    const list = this.ghostWhispers[targetId] ?? [];
+    list.push({ id: randomId('wh'), round: this.round, text });
+    this.ghostWhispers[targetId] = list.slice(-6);
+  }
+
+  /** Cochicha para um colega vivo uma dica (verdadeira ou não!) sobre um cômodo. */
+  public ghostWhisper(
+    ghostId: string,
+    targetId: string,
+    roomId: RoomId,
+    kind: GhostWhisperKind
+  ): { ok: boolean; error?: string } {
+    const check = this.ghostCanAct(ghostId);
+    if (!check.ok) return check;
+    const target = this.getPlayer(targetId);
+    if (!target || !target.alive) return { ok: false, error: 'Escolha um colega vivo para ouvir o sussurro.' };
+    const room = ROOMS[roomId];
+    if (!room) return { ok: false, error: 'Cômodo inválido.' };
+    if (kind !== 'suspeita' && kind !== 'segura') return { ok: false, error: 'Tipo de sussurro inválido.' };
+
+    const text =
+      kind === 'suspeita'
+        ? `Um fantasma sussurra: “Algo estranho acontece em ${room.name}…”`
+        : `Um fantasma sussurra: “${room.name} parece segura. Por enquanto.”`;
+    this.pushWhisper(targetId, text);
+    this.ghostPowerRound[ghostId] = this.round;
+    this.emit();
+    return { ok: true };
+  }
+
+  /** Assombra um cômodo: quem está lá sente um arrepio e a TV avisa a firma. */
+  public ghostHaunt(ghostId: string, roomId: RoomId): { ok: boolean; error?: string } {
+    const check = this.ghostCanAct(ghostId);
+    if (!check.ok) return check;
+    if (this.phase === 'reuniao') {
+      return { ok: false, error: 'Assombrar só é possível no Expediente ou no Ataque.' };
+    }
+    const room = ROOMS[roomId];
+    if (!room) return { ok: false, error: 'Cômodo inválido.' };
+
+    if (!this.hauntedRooms.includes(roomId)) this.hauntedRooms.push(roomId);
+    for (const p of this.alivePlayers()) {
+      if (p.currentRoomId === roomId) {
+        this.pushWhisper(p.id, `👻 Um arrepio gelado percorre ${room.name}. Há uma presença aqui…`);
+      }
+    }
+    this.ghostPowerRound[ghostId] = this.round;
+    this.emit();
+    return { ok: true };
+  }
+
+  // ==================== ESTATÍSTICAS DA NOITE ====================
+
+  private computeNightAwards(): NightAward[] {
+    if (this.phase !== 'fim') return [];
+    const awards: NightAward[] = [];
+    const who = (p: InternalPlayer) => ({ playerId: p.id, playerName: p.name, avatar: p.avatar });
+    const topBy = (
+      list: InternalPlayer[],
+      score: (p: InternalPlayer) => number,
+      min = 1
+    ): { p: InternalPlayer; n: number } | null => {
+      let best: { p: InternalPlayer; n: number } | null = null;
+      for (const p of list) {
+        const n = score(p);
+        if (n >= min && (!best || n > best.n)) best = { p, n };
+      }
+      return best;
+    };
+
+    const votesOnAssassins = new Map<string, number>();
+    const votesReceived = new Map<string, number>();
+    for (const vr of this.voteHistory) {
+      for (const v of vr.votes) {
+        if (v.targetId === 'skip') continue;
+        const target = this.getPlayer(v.targetId);
+        const voter = this.getPlayer(v.voterId);
+        if (!target || !voter) continue;
+        votesReceived.set(target.id, (votesReceived.get(target.id) ?? 0) + 1);
+        if (target.role === 'assassin' && voter.role !== 'assassin') {
+          votesOnAssassins.set(voter.id, (votesOnAssassins.get(voter.id) ?? 0) + 1);
+        }
+      }
+    }
+
+    const assassins = this.players.filter((p) => p.role === 'assassin');
+    const innocents = this.players.filter((p) => p.role !== 'assassin');
+
+    const sharp = topBy(innocents, (p) => votesOnAssassins.get(p.id) ?? 0);
+    if (sharp) {
+      awards.push({ id: 'faro', emoji: '🕵️', title: 'Faro Afiado', ...who(sharp.p),
+        detail: `Votou em assassinos ${sharp.n}x` });
+    }
+
+    // Mentiroso: assassino com menos votos contra (empate: quem sobreviveu)
+    let liar: InternalPlayer | null = null;
+    for (const a of assassins) {
+      const n = votesReceived.get(a.id) ?? 0;
+      const cur = liar ? (votesReceived.get(liar.id) ?? 0) : Infinity;
+      if (n < cur || (n === cur && a.alive && liar && !liar.alive)) liar = a;
+    }
+    if (liar) {
+      const n = votesReceived.get(liar.id) ?? 0;
+      awards.push({ id: 'mentiroso', emoji: '🎭', title: 'Mentiroso do Ano', ...who(liar),
+        detail: n === 0 ? 'Nunca recebeu um único voto' : `Só ${n} voto${n === 1 ? '' : 's'} contra a noite toda` });
+    }
+
+    const predator = topBy(assassins, (p) => this.killLog.filter((k) => k.attackerId === p.id).length);
+    if (predator) {
+      awards.push({ id: 'predador', emoji: '🔪', title: 'Predador do Expediente', ...who(predator.p),
+        detail: `${predator.n} afastamento${predator.n === 1 ? '' : 's'}` });
+    }
+
+    const wronged = topBy(innocents, (p) => votesReceived.get(p.id) ?? 0, 2);
+    if (wronged) {
+      awards.push({ id: 'injusticado', emoji: '⚖️', title: 'Injustiçado da Firma', ...who(wronged.p),
+        detail: `Recebeu ${wronged.n} votos sendo inocente` });
+    }
+
+    const worker = topBy(innocents, (p) => p.questsCompleted);
+    if (worker) {
+      awards.push({ id: 'funcionario', emoji: '📋', title: 'Funcionário do Mês', ...who(worker.p),
+        detail: `${worker.n} quest${worker.n === 1 ? '' : 's'} concluída${worker.n === 1 ? '' : 's'}` });
+    }
+
+    const guardian = topBy(this.players, (p) => this.doctorSaves[p.id] ?? 0);
+    if (guardian) {
+      awards.push({ id: 'anjo', emoji: '🛡️', title: 'Anjo da Guarda', ...who(guardian.p),
+        detail: `${guardian.n} salvamento${guardian.n === 1 ? '' : 's'} do Médico` });
+    }
+    return awards;
   }
 
   public doctorProtect(doctorId: string, targetId: string): { ok: boolean; error?: string } {
@@ -1585,6 +1761,8 @@ export class GameRoom {
       winner: this.winner,
       winReason: this.winReason,
       revealedRoles: this.getRevealedRoles(),
+      hauntedRooms: [...this.hauntedRooms],
+      nightAwards: this.computeNightAwards(),
       serverNow: Date.now(),
     };
   }
@@ -1659,6 +1837,10 @@ export class GameRoom {
       winReason: this.winReason,
       revealedRoles: this.getRevealedRoles(),
       blackoutActive: this.blackoutThisRound,
+      hauntedRooms: [...this.hauntedRooms],
+      nightAwards: this.computeNightAwards(),
+      ghostPowerUsed: this.ghostPowerRound[self.id] === this.round,
+      ghostWhispers: self.alive ? [...(this.ghostWhispers[self.id] ?? [])] : [],
       serverNow: Date.now(),
     };
   }
