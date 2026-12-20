@@ -828,20 +828,34 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                     <h3>📍 {currentRoom.name}</h3>
                   </div>
                   {!isGhost && (
-                    <div>
-                      <strong style={{ fontSize: 13 }}>
-                        {playerState.playersInCurrentRoom.length > 0 ? 'Quem está aqui com você:' : 'Você está sozinho aqui.'}
+                    <div
+                      style={{
+                        background: 'linear-gradient(180deg, #2a1011, #160a0b)',
+                        border: '2px solid #dc2626',
+                        borderRadius: 12,
+                        padding: 12,
+                        boxShadow: '0 0 18px rgba(220,38,38,0.35)',
+                      }}
+                    >
+                      <strong style={{ fontSize: 15, color: '#fecaca' }}>
+                        {playerState.playersInCurrentRoom.length > 0
+                          ? '👥 Quem está aqui com você'
+                          : '🚪 Você está sozinho aqui'}
                       </strong>
                       {playerState.playersInCurrentRoom.length > 0 && (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 8 }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, marginTop: 10, justifyContent: 'center' }}>
                           {playerState.playersInCurrentRoom.map((p) => (
-                            <div key={p.id} style={{ textAlign: 'center', width: 84 }}>
+                            <div key={p.id} style={{ textAlign: 'center', width: 110 }}>
                               <AvatarBadge avatar={p.avatar} fillWidth />
-                              <div style={{ fontSize: 13, fontWeight: 700, marginTop: 4, wordBreak: 'break-word' }}>{p.name}</div>
+                              <div style={{ fontSize: 17, fontWeight: 700, marginTop: 6, color: '#f4e8d1', wordBreak: 'break-word', lineHeight: 1.15 }}>
+                                {p.name}
+                              </div>
                             </div>
                           ))}
                         </div>
                       )}
+                    </div>
+                  )}
                     </div>
                   )}
 
