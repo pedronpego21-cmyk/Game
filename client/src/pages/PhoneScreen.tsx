@@ -800,6 +800,25 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                   isAssassin={isAssassin}
                   isGhost={isGhost}
                   blackoutActive={playerState.blackoutActive}
+                  occupants={
+                    playerState.currentRoomId
+                      ? {
+                          [playerState.currentRoomId]: [
+                            ...(isGhost
+                              ? []
+                              : [
+                                  {
+                                    id: playerState.self.id,
+                                    name: 'Você',
+                                    avatar: playerState.self.avatar,
+                                    isSelf: true,
+                                  },
+                                ]),
+                            ...(isGhost ? [] : playerState.playersInCurrentRoom),
+                          ],
+                        }
+                      : undefined
+                  }
                 />
               </div>
 
@@ -807,12 +826,24 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                 <div className="cartoon-box col-gap">
                   <div className="row-gap" style={{ justifyContent: 'space-between' }}>
                     <h3>📍 {currentRoom.name}</h3>
-                    {playerState.playersInCurrentRoom.length > 0 && !isGhost && (
-                      <span className="pill blue">
-                        Aqui: {playerState.playersInCurrentRoom.map((p) => p.name).join(', ')}
-                      </span>
-                    )}
                   </div>
+                  {!isGhost && (
+                    <div>
+                      <strong style={{ fontSize: 13 }}>
+                        {playerState.playersInCurrentRoom.length > 0 ? 'Quem está aqui com você:' : 'Você está sozinho aqui.'}
+                      </strong>
+                      {playerState.playersInCurrentRoom.length > 0 && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 8 }}>
+                          {playerState.playersInCurrentRoom.map((p) => (
+                            <div key={p.id} style={{ textAlign: 'center', width: 84 }}>
+                              <AvatarBadge avatar={p.avatar} fillWidth />
+                              <div style={{ fontSize: 13, fontWeight: 700, marginTop: 4, wordBreak: 'break-word' }}>{p.name}</div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Quest in this room */}
                   {playerState.quests

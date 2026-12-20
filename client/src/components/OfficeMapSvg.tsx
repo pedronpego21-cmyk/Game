@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ItemId, RoomId } from '@shared/types';
+import { AVATAR_LIST, AvatarId, ItemId, RoomId } from '@shared/types';
 import { ROOMS_CLIENT } from '../data/catalog';
 
 interface OfficeMapSvgProps {
@@ -13,6 +13,8 @@ interface OfficeMapSvgProps {
   roomLabelsExtra?: Partial<Record<RoomId, string>>;
   compact?: boolean;
   maxHeight?: string;
+  /** Quem está em cada cômodo (mostra as fotos grandes no mapa). */
+  occupants?: Partial<Record<RoomId, { id: string; name: string; avatar: AvatarId; isSelf?: boolean }[]>>;
 }
 
 const ROOM_REGIONS: {
@@ -44,6 +46,7 @@ export const OfficeMapSvg: React.FC<OfficeMapSvgProps> = ({
   roomLabelsExtra,
   compact = false,
   maxHeight,
+  occupants,
 }) => {
   const [hoveredId, setHoveredId] = useState<RoomId | null>(null);
 
@@ -141,6 +144,49 @@ export const OfficeMapSvg: React.FC<OfficeMapSvgProps> = ({
                 }
                 strokeWidth={isSelected || isHighlighted ? 5 : isHovered ? 3 : 1.5}
               />
+
+              {/* Fotos de quem está no cômodo */}
+              {(() => {
+                const list = occupants?.[box.id] ?? [];
+                if (list.length === 0) return null;
+                const shown = list.slice(0, 6);
+                const topPad = isSelected || isHighlighted || extra ? 46 : 10;
+                const availH = box.h - topPad - badgeH - 16;
+                const availW = box.w - 12;
+                // escolhe o maior tamanho de foto (proporção 4:5) que cabe em colunas x linhas
+                let best = { w: 40, cols: 1 };
+                for (let cols = 1; cols <= 3; cols++) {
+                  const rows = Math.ceil(shown.length / cols);
+                  const w = Math.min(availW / cols - 6, ((availH / rows) - 20) * 0.8, 120);
+                  if (w > best.w) best = { w, cols };
+                }
+                const pw = best.w;
+                const ph = pw * 1.25;
+                const cols = Math.min(best.cols, shown.length);
+                const rows = Math.ceil(shown.length / cols);
+                const cellW = pw + 6;
+                const cellH = ph + 20;
+                const startY = box.y + topPad + Math.max(0, (availH - rows * cellH) / 2);
+                return shown.map((p, i) => {
+                  const r = Math.floor(i / cols);
+                  const inRow = r === rows - 1 ? shown.length - r * cols : cols;
+                  const c = i % cols;
+                  const x = box.x + box.w / 2 - (inRow * cellW) / 2 + c * cellW + 3;
+                  const y = startY + r * cellH;
+                  const meta = AVATAR_LIST.find((a) => a.id === p.avatar) ?? AVATAR_LIST[0];
+                  const maxCh = pw < 70 ? 6 : 9;
+                  const label = p.name.length > maxCh ? p.name.slice(0, maxCh - 1) + '…' : p.name;
+                  return (
+                    <g key={p.id} pointerEvents="none">
+                      <rect x={x - 3} y={y - 3} width={pw + 6} height={ph + 22} rx="6" fill="rgba(10,8,9,0.82)" stroke={p.isSelf ? '#facc15' : '#f4e8d1'} strokeWidth={p.isSelf ? 3 : 1.5} />
+                      <image href={meta.image} x={x} y={y} width={pw} height={ph} preserveAspectRatio="xMidYMid slice" />
+                      <text x={x + pw / 2} y={y + ph + 15} textAnchor="middle" fontSize={pw < 70 ? 12 : 14} fontWeight="700" fill="#f4e8d1" fontFamily="'Courier Prime', monospace">
+                        {label}
+                      </text>
+                    </g>
+                  );
+                });
+              })()}
 
               {/* Room Dossier Label */}
               <rect
