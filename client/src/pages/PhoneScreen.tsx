@@ -856,8 +856,6 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                       )}
                     </div>
                   )}
-                    </div>
-                  )}
 
                   {/* Quest in this room */}
                   {playerState.quests
