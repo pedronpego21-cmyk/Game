@@ -276,6 +276,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
     }
   };
 
+  const [attackConfirmId, setAttackConfirmId] = useState<string | null>(null);
   const runAction = async (event: string, payload?: unknown) => {
     const res = await emitAck<{ ok: boolean; error?: string }>(event, payload);
     if (!res?.ok && res?.error) {
@@ -832,13 +833,19 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                       className="btn-danger"
                       style={{ justifyContent: 'flex-start', padding: '10px 14px', gap: 12 }}
                       onClick={() => {
-                        if (window.confirm(`Eliminar ${p.name} agora?`)) {
+                        // Confirmação em dois toques (window.confirm é bloqueado em alguns navegadores de celular)
+                        if (attackConfirmId === p.id) {
+                          setAttackConfirmId(null);
                           runAction('assassin:attack', { targetId: p.id });
+                        } else {
+                          setAttackConfirmId(p.id);
                         }
                       }}
                     >
                       <AvatarBadge avatar={p.avatar} size={50} />
-                      <span style={{ fontSize: 16 }}>🔪 Eliminar {p.name}</span>
+                      <span style={{ fontSize: 16 }}>
+                        {attackConfirmId === p.id ? `⚠️ Toque de novo para eliminar ${p.name}` : `🔪 Eliminar ${p.name}`}
+                      </span>
                     </button>
                   ))
               )}
