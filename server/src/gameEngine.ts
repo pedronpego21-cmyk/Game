@@ -781,7 +781,8 @@ export class GameRoom {
       return;
     }
 
-    this.scheduleTransition(7, () =>
+    // No Mistério o narrador fala mais, então o Plantão dura mais tempo
+    this.scheduleTransition(this.isMystery() && victim && !savedByDoctor ? 16 : 7, () =>
       this.isSingleRoom() ? this.finalizeAlibiAndStartReuniao() : this.startAlibi()
     );
     this.emit();
