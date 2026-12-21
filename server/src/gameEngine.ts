@@ -33,6 +33,9 @@ import {
   CARD_POOL,
   CORPORATE_EUPHEMISMS,
   DEFAULT_RULES,
+  MYSTERY_NARRATOR_LINES,
+  MYSTERY_QUESTIONS,
+  MYSTERY_SECRETS,
   SINGLE_ROOM_CARD_POOL,
   getRoleDistribution,
   ITEMS,
@@ -58,6 +61,8 @@ interface InternalPlayer {
   clonedBadgeUsed: boolean;
   disjuntorUsed: boolean;
   quests: QuestTask[];
+  /** Modo Mistério: segredo pessoal (só o dono vê) */
+  secret: string | null;
   cards: CardInstance[];
   readyForPhase: boolean;
   wantsEndMeeting: boolean;
@@ -267,6 +272,7 @@ export class GameRoom {
       clonedBadgeUsed: false,
       disjuntorUsed: false,
       quests: [],
+      secret: null,
       cards: [],
       readyForPhase: false,
       wantsEndMeeting: false,
@@ -341,6 +347,7 @@ export class GameRoom {
         clonedBadgeUsed: false,
         disjuntorUsed: false,
         quests: [],
+        secret: null,
         cards: [],
         readyForPhase: false,
         wantsEndMeeting: false,
@@ -378,7 +385,9 @@ export class GameRoom {
 
     this.rules = {
       mode:
-        partial.mode === 'sala_unica' || partial.mode === 'classico' ? partial.mode : this.rules.mode,
+        partial.mode === 'sala_unica' || partial.mode === 'classico' || partial.mode === 'misterio'
+          ? partial.mode
+          : this.rules.mode,
       revealRoleOnVote:
         typeof partial.revealRoleOnVote === 'boolean'
           ? partial.revealRoleOnVote
@@ -432,6 +441,12 @@ export class GameRoom {
       p.inventory = role === 'assassin' && !this.isSingleRoom() ? ['grampeador_turbinado'] : [];
       p.cards = [this.drawRandomCard()];
       p.quests = this.isSingleRoom() ? [] : this.generateInitialQuests(role === 'assassin');
+    });
+
+    // Modo Mistério: cada jogador recebe um segredo diferente (inocentes também têm o que esconder)
+    const secretDeck = shuffle(MYSTERY_SECRETS);
+    this.players.forEach((p, idx) => {
+      p.secret = this.isMystery() ? secretDeck[idx % secretDeck.length] : null;
     });
 
     const nonAssassinCount = this.players.filter((p) => p.role !== 'assassin').length;
@@ -529,6 +544,7 @@ export class GameRoom {
       p.clonedBadgeUsed = false;
       p.disjuntorUsed = false;
       p.quests = [];
+      p.secret = null;
       p.cards = [];
       p.readyForPhase = false;
       p.wantsEndMeeting = false;
@@ -539,7 +555,11 @@ export class GameRoom {
   }
 
   private isSingleRoom(): boolean {
-    return this.rules.mode === 'sala_unica';
+    return this.rules.mode === 'sala_unica' || this.rules.mode === 'misterio';
+  }
+
+  private isMystery(): boolean {
+    return this.rules.mode === 'misterio';
   }
 
   private drawRandomCard(): CardInstance {
@@ -658,6 +678,10 @@ export class GameRoom {
           victim = target;
           this.killLog.push({ attackerId: attacker.id, victimId: target.id, round: this.round });
 
+          if (this.isMystery()) {
+            this.dealMysteryClues(attacker, target);
+          }
+
           // Witness clues if blackout wasn't used
           if (!this.blackoutThisRound && !this.isSingleRoom()) {
             const witnesses = this.alivePlayers().filter(
@@ -728,6 +752,11 @@ export class GameRoom {
         headline: `${victim.name} foi afastado(a) permanentemente!`,
         subheadline: `Encontrado(a) em ${ROOMS[attackRoomId!].name} — ${euphemism}`,
       };
+      if (this.isMystery()) {
+        this.plantao.headline = `${victim.name} foi encontrado(a) sem vida!`;
+        this.plantao.subheadline =
+          MYSTERY_NARRATOR_LINES[Math.floor(Math.random() * MYSTERY_NARRATOR_LINES.length)];
+      }
     } else {
       this.plantao = {
         round: this.round,
@@ -788,8 +817,60 @@ export class GameRoom {
     });
 
     this.phase = 'reuniao';
+    if (this.isMystery()) this.startMysteryInterrogation();
     this.scheduleTransition(this.rules.reuniaoSeconds, () => this.startVotacao());
     this.emit();
+  }
+
+  /**
+   * Modo Mistério: cada vivo recebe uma pista privada com 3 suspeitos.
+   * Para os inocentes, o assassino de verdade está na lista; o assassino recebe uma lista falsa.
+   * Comparar as listas em voz alta é a graça (e o assassino pode mentir).
+   */
+  private dealMysteryClues(attacker: InternalPlayer, victim: InternalPlayer): void {
+    const alive = this.alivePlayers();
+    const toSuspect = (p: InternalPlayer) => ({ id: p.id, name: p.name, avatar: p.avatar });
+    for (const viewer of alive) {
+      let suspects;
+      if (viewer.role === 'assassin') {
+        const pool = alive.filter((p) => p.role !== 'assassin' && p.id !== viewer.id && p.id !== victim.id);
+        suspects = shuffle(pool).slice(0, 3).map(toSuspect);
+      } else {
+        const decoys = shuffle(
+          alive.filter((p) => p.id !== attacker.id && p.id !== viewer.id && p.id !== victim.id)
+        ).slice(0, 2);
+        suspects = shuffle([attacker, ...decoys]).map(toSuspect);
+      }
+      if (suspects.length === 0) continue;
+      this.witnessClues[viewer.id] = { round: this.round, roomId: 'reuniao', suspects };
+    }
+  }
+
+  /** Modo Mistério: a TV sorteia uma dupla e uma pergunta para abrir a Reunião. */
+  private startMysteryInterrogation(): void {
+    const alive = this.alivePlayers();
+    if (alive.length < 2) return;
+    const [asker, target] = shuffle(alive);
+    const question = MYSTERY_QUESTIONS[Math.floor(Math.random() * MYSTERY_QUESTIONS.length)];
+    const endsAt = Date.now() + 40_000;
+    this.activeChallengeTimer = {
+      label: question,
+      targetName: target.name,
+      endsAt,
+      kind: 'questionar',
+    };
+    this.cardEvents.push({
+      id: randomId('ce'),
+      round: this.round,
+      type: 'em_branco',
+      actorId: asker.id,
+      actorName: asker.name,
+      targetPlayerId: target.id,
+      targetPlayerName: target.name,
+      questionText: question,
+      timerEndsAt: endsAt,
+      createdAt: Date.now(),
+    });
   }
 
   private startVotacao(): void {
@@ -1874,6 +1955,7 @@ export class GameRoom {
         : [];
 
     return {
+      mySecret: this.isMystery() && !hideSecretsForTrailer ? self.secret : null,
       roomCode: this.roomCode,
       selfId: self.id,
       playerToken: self.token,

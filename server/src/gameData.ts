@@ -260,3 +260,54 @@ export function getRoleDistribution(playerCount: number): {
   }
   return { assassins: 1, detective: 1, doctor: 1 };
 }
+
+// ==================== MODO MISTÉRIO (estilo "Morto Não Fala") ====================
+
+/** Segredos pessoais: todo mundo tem algo a esconder, então inocentes também mentem. */
+export const MYSTERY_SECRETS: string[] = [
+  'Você usou o cartão corporativo para pagar um fim de semana inteiro de spa.',
+  'Foi você quem derrubou café no servidor e culpou o estagiário.',
+  'Você manda currículo para a concorrência toda semana.',
+  'Você nunca leu um e-mail do RH. Nunca.',
+  'Você está namorando em segredo com alguém do escritório.',
+  'Você inventou metade do seu currículo, inclusive o MBA.',
+  'Você dorme escondido na sala de reuniões depois do almoço.',
+  'Você pegou o último pote de café e disse que acabou.',
+  'Você vazou a data da festa surpresa de propósito só para atrapalhar.',
+  'Você assina os relatórios do chefe quando ele esquece.',
+  'Você já ouviu a conversa privada da diretoria pelo ar-condicionado.',
+  'Você nunca teve férias aprovadas, mas viajou mesmo assim.',
+  'Você pegou emprestado o carro do gerente sem pedir.',
+  'Você apagou, por engano, o arquivo mais importante do trimestre.',
+  'Você guarda um bilhete ameaçador que ninguém sabe que existe.',
+  'Você deve dinheiro para pelo menos três colegas.',
+  'Você fingiu estar doente para fugir da reunião de segunda.',
+  'Você tem um segundo emprego e ninguém pode saber.',
+  'Você escreveu o apelido ofensivo do chefe que viralizou no grupo.',
+  'Você esteve na sala da diretoria à noite, quando não devia.',
+];
+
+/** Perguntas do interrogatório sorteado que abre a Reunião. */
+export const MYSTERY_QUESTIONS: string[] = [
+  'Onde você estava quando o corpo foi encontrado e quem pode confirmar?',
+  'Qual foi a última coisa que você viu a vítima fazendo?',
+  'Quem aqui você acha que tem o motivo mais forte e por quê?',
+  'Você tem algum segredo que a vítima conhecia? Responda olhando nos olhos de todos.',
+  'Por que você ficou tão quieto(a) nos últimos minutos?',
+  'Quem você viu perto da vítima antes de tudo acontecer?',
+  'Se você fosse o assassino, como teria feito isso?',
+  'Qual foi a última conversa que você teve com a vítima?',
+  'Você confia em quem está sentado ao seu lado? Por quê?',
+  'O que você estava fazendo exatamente na hora do crime?',
+];
+
+/** Abertura dramática do narrador na cena do crime. */
+export const MYSTERY_NARRATOR_LINES: string[] = [
+  'A luz piscou, alguém gritou… e quando acendeu, o silêncio disse tudo. Entre vocês, há um assassino.',
+  'Ninguém saiu da sala, ninguém entrou. Isso só significa uma coisa: o culpado ainda está aqui.',
+  'O café esfriou, o relógio parou e um corpo apareceu. Todos nesta sala têm algo a esconder.',
+  'Quem sorriu demais? Quem falou de menos? Cada olhar agora vale uma acusação.',
+  'A mansão guarda segredos, e alguém acaba de pagar caro por conhecer um deles.',
+];
+
+export const MYSTERY_CARD_POOL: CardType[] = ['questionar', 'silencio_estagiario'];

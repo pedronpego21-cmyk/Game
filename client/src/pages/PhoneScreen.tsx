@@ -4,6 +4,7 @@ import {
   AVATAR_LIST,
   AvatarId,
   CardInstance,
+  isSingleRoomMode,
   CaseReportTag,
   ItemId,
   LobbyRoomMeta,
@@ -30,6 +31,7 @@ import { TimeRulesEditor } from '../components/TimeRulesEditor';
 import { TutorialModal } from '../components/TutorialModal';
 import { SettingsPanel } from '../components/SettingsPanel';
 import { NightAwards } from '../components/NightAwards';
+import { MysteryClueBox, MysterySecretBox } from '../components/MysteryBoxes';
 import { soundFx } from '../audio/soundFx';
 
 const LAST_ROOM_KEY = 'project_assassin_last_room';
@@ -526,7 +528,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
               <div style={{ fontWeight: 800, color: '#a5b4fc' }}>✓ Poder usado nesta rodada. Volta na próxima!</div>
             ) : (
               <div className="col-gap">
-                {playerState.rules.mode !== 'sala_unica' && (
+                {!isSingleRoomMode(playerState.rules.mode) && (
                 <label>
                   <strong style={{ fontSize: 13 }}>Cômodo</strong>
                   <select
@@ -543,7 +545,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                   </select>
                 </label>
                 )}
-                {playerState.phase !== 'reuniao' && playerState.rules.mode !== 'sala_unica' && (
+                {playerState.phase !== 'reuniao' && !isSingleRoomMode(playerState.rules.mode) && (
                   <button
                     type="button"
                     className="btn-secondary"
@@ -676,11 +678,21 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                   >
                     🔪 Sala Única
                   </button>
+                  <button
+                    type="button"
+                    className={playerState.rules.mode === 'misterio' ? 'btn-primary' : 'btn-secondary'}
+                    style={{ flex: 1 }}
+                    onClick={() => runAction('host:rules', { mode: 'misterio' })}
+                  >
+                    🕵️ Mistério
+                  </button>
                 </div>
                 <small style={{ color: '#b8a68a', fontWeight: 700 }}>
-                  {playerState.rules.mode === 'sala_unica'
-                    ? 'Sem quests: todos no mesmo escritório. O assassino elimina quando quiser. Cartas Questionar e Silenciar.'
-                    : 'Cômodos, itens, quests, detetive e médico.'}
+                  {playerState.rules.mode === 'misterio'
+                    ? 'Estilo "Morto Não Fala": todos são suspeitos e têm um segredo. Após o crime, cada um recebe uma pista privada com 3 suspeitos e a Reunião abre com um interrogatório sorteado.'
+                    : playerState.rules.mode === 'sala_unica'
+                      ? 'Sem quests: todos no mesmo escritório. O assassino elimina quando quiser. Cartas Questionar e Silenciar.'
+                      : 'Cômodos, itens, quests, detetive e médico.'}
                 </small>
               </div>
 
@@ -787,11 +799,12 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
               <div>{playerState.fellowAssassins.map((f) => f.name).join(', ')}</div>
             </div>
           )}
+          {playerState.mySecret && <MysterySecretBox secret={playerState.mySecret} />}
         </div>
       )}
 
       {/* ==================== EXPEDIENTE ==================== */}
-      {playerState.phase === 'expediente' && playerState.rules.mode === 'sala_unica' && (
+      {playerState.phase === 'expediente' && isSingleRoomMode(playerState.rules.mode) && (
         <div className="col-gap">
           <div className="cartoon-box col-gap" style={{ textAlign: 'center' }}>
             <h2>🏢 Todos no Escritório</h2>
@@ -892,7 +905,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
         </div>
       )}
 
-      {playerState.phase === 'expediente' && playerState.rules.mode !== 'sala_unica' && (
+      {playerState.phase === 'expediente' && !isSingleRoomMode(playerState.rules.mode) && (
         <div className="col-gap">
           <div className="tab-bar">
             <button
@@ -1405,7 +1418,11 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
             </div>
           )}
 
-          {playerState.witnessClue && (
+          {playerState.witnessClue && playerState.rules.mode === 'misterio' && (
+            <MysteryClueBox clue={playerState.witnessClue} isAssassin={playerState.role === 'assassin'} />
+          )}
+
+          {playerState.witnessClue && playerState.rules.mode !== 'misterio' && (
             <div className="cartoon-box col-gap" style={{ background: '#261d12', borderColor: '#e6d5b8' }}>
               <h3>🕵️ PISTA DE TESTEMUNHA (SECRETA)</h3>
               <p style={{ margin: 0, fontWeight: 700 }}>
@@ -1487,6 +1504,10 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
       {/* ==================== REUNIÃO ==================== */}
       {playerState.phase === 'reuniao' && (
         <div className="col-gap">
+          {playerState.rules.mode === 'misterio' && playerState.witnessClue && (
+            <MysteryClueBox clue={playerState.witnessClue} isAssassin={playerState.role === 'assassin'} />
+          )}
+          {playerState.mySecret && !isGhost && <MysterySecretBox secret={playerState.mySecret} />}
           {/* Hand of Cards */}
           {!isGhost && (
             <div className="cartoon-box col-gap">

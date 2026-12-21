@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Settings, Volume2, VolumeX, Zap, ShieldCheck, Search, Trophy, AlertTriangle, BookOpen, FileText, Play } from 'lucide-react';
-import { PublicCardEvent, TvGameState, VoteResult } from '@shared/types';
+import { isSingleRoomMode, PublicCardEvent, TvGameState, VoteResult } from '@shared/types';
 import { emitAck, getSocket } from '../socket';
 import { CARDS_CLIENT, ROLE_INFO, ROOMS_CLIENT } from '../data/catalog';
 import { AvatarBadge } from '../components/AvatarBadge';
@@ -396,7 +396,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       </div>
 
       {/* Company Quest Bar during match */}
-      {tvState.phase !== 'lobby' && tvState.phase !== 'fim' && tvState.rules.mode !== 'sala_unica' && (
+      {tvState.phase !== 'lobby' && tvState.phase !== 'fim' && !isSingleRoomMode(tvState.rules.mode) && (
         <div className="cartoon-box" style={{ padding: '16px 22px' }}>
           <div className="row-gap" style={{ justifyContent: 'space-between', marginBottom: 10, fontSize: 22 }}>
             <strong>📊 Barra de Quests da Firma (Progresso Coletivo)</strong>
@@ -488,6 +488,13 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
                 >
                   🔪 Sala Única (sem quests)
                 </button>
+                <button
+                  type="button"
+                  className={tvState.rules.mode === 'misterio' ? 'btn-primary' : 'btn-secondary'}
+                  onClick={() => emitAck('tv:updateRules', { mode: 'misterio' })}
+                >
+                  🕵️ Mistério (segredos e pistas)
+                </button>
               </div>
               <div className="row-wrap" style={{ gap: 20 }}>
                 <label className="row-gap">
@@ -531,7 +538,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       )}
 
       {/* PHASE: EXPEDIENTE */}
-      {tvState.phase === 'expediente' && tvState.rules.mode === 'sala_unica' && (
+      {tvState.phase === 'expediente' && isSingleRoomMode(tvState.rules.mode) && (
         <div className="tv-map-grid">
           <div className="cartoon-box dark col-gap" style={{ textAlign: 'center', padding: 24 }}>
             <img
@@ -561,7 +568,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
         </div>
       )}
 
-      {tvState.phase === 'expediente' && tvState.rules.mode !== 'sala_unica' && (
+      {tvState.phase === 'expediente' && !isSingleRoomMode(tvState.rules.mode) && (
         <div className="tv-map-grid">
           <OfficeMapSvg blackoutActive={tvState.blackoutActive} maxHeight="calc(70vh / var(--tvz, 1))" />
           <div className="col-gap">
@@ -686,7 +693,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
         </Clipboard>
       )}
 
-      {tvState.phase === 'expediente' && tvState.rules.mode === 'sala_unica' && tvState.activeChallengeTimer && challengeLeft > 0 && (
+      {tvState.phase === 'expediente' && isSingleRoomMode(tvState.rules.mode) && tvState.activeChallengeTimer && challengeLeft > 0 && (
         <div
           className="cartoon-box"
           style={{

@@ -98,10 +98,19 @@ export interface QuestTask {
   isFake?: boolean;
 }
 
-export type GameMode = 'classico' | 'sala_unica';
+export type GameMode = 'classico' | 'sala_unica' | 'misterio';
+
+/** Modos em que todos ficam no mesmo local, sem quests (Sala Única e Mistério). */
+export function isSingleRoomMode(mode: GameMode): boolean {
+  return mode === 'sala_unica' || mode === 'misterio';
+}
 
 export interface GameRules {
-  /** classico: cômodos, itens e quests • sala_unica: um só local, sem quests, assassino ataca quando quiser */
+  /**
+   * classico: cômodos, itens e quests
+   * sala_unica: um só local, sem quests, assassino ataca quando quiser
+   * misterio: como a Sala Única, mas com segredos pessoais, pistas privadas e interrogatórios sorteados (estilo "Morto Não Fala")
+   */
   mode: GameMode;
   revealRoleOnVote: boolean;
   playIntroTrailer: boolean;
@@ -284,6 +293,8 @@ export interface TvGameState {
 }
 
 export interface PlayerGameState {
+  /** Modo Mistério: segredo pessoal que só este jogador vê (null nos outros modos). */
+  mySecret: string | null;
   hauntedRooms: RoomId[];
   nightAwards: NightAward[];
   ghostPowerUsed: boolean;

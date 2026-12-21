@@ -397,3 +397,65 @@ describe('Modo Sala Única', () => {
     assert.equal(room.performAttack(assassin.id, other.id).ok, false);
   });
 });
+
+describe('Modo Mistério', () => {
+  function startMystery(count = 8) {
+    const room = createTestRoom();
+    const ps = addPlayers(room, count);
+    assert.equal(room.updateRules(ps[0].id, { mode: 'misterio' }).ok, true);
+    assert.equal(room.startGame(ps[0].id).ok, true);
+    room.skipTrailer(ps[0].id);
+    room.startRoundExpediente();
+    return { room, ps };
+  }
+
+  it('dá um segredo diferente a cada jogador, visível só para o dono', () => {
+    const { room } = startMystery(8);
+    const secrets = room.players.map((p) => room.getPlayerState(p.id)!.mySecret);
+    for (const s of secrets) assert.ok(typeof s === 'string' && s.length > 0);
+    assert.equal(new Set(secrets).size, secrets.length);
+  });
+
+  it('não dá segredo nem pista nos outros modos', () => {
+    const room = createTestRoom();
+    const ps = addPlayers(room, 6);
+    assert.equal(room.updateRules(ps[0].id, { mode: 'sala_unica' }).ok, true);
+    assert.equal(room.startGame(ps[0].id).ok, true);
+    for (const p of room.players) assert.equal(room.getPlayerState(p.id)!.mySecret, null);
+  });
+
+  it('após a eliminação, inocentes recebem 3 suspeitos com o assassino e o assassino recebe lista falsa', () => {
+    const { room } = startMystery(8);
+    const assassin = room.players.find((p) => p.role === 'assassin')!;
+    const victim = room.players.find((p) => p.role !== 'assassin')!;
+    assert.equal(room.performAttack(assassin.id, victim.id).ok, true);
+    for (const p of room.players.filter((x) => x.alive)) {
+      const clue = room.getPlayerState(p.id)!.witnessClue;
+      assert.ok(clue, `${p.name} deveria ter pista`);
+      assert.equal(clue!.suspects.length, 3);
+      assert.ok(!clue!.suspects.some((s) => s.id === p.id), 'pista não pode listar o próprio jogador');
+      assert.ok(!clue!.suspects.some((s) => s.id === victim.id), 'pista não pode listar a vítima');
+      const hasAssassin = clue!.suspects.some((s) => s.id === assassin.id);
+      assert.equal(hasAssassin, p.role !== 'assassin');
+    }
+    assert.equal(room.getTvState().phase, 'plantao');
+    assert.ok(room.getTvState().plantao?.headline.includes('sem vida'));
+  });
+
+  it('abre a Reunião com um interrogatório sorteado entre dois vivos', () => {
+    const { room } = startMystery(8);
+    const assassin = room.players.find((p) => p.role === 'assassin')!;
+    const victim = room.players.find((p) => p.role !== 'assassin')!;
+    room.performAttack(assassin.id, victim.id);
+    (room as unknown as { finalizeAlibiAndStartReuniao: () => void }).finalizeAlibiAndStartReuniao();
+    const tv = room.getTvState();
+    assert.equal(tv.phase, 'reuniao');
+    const ev = tv.cardEvents[tv.cardEvents.length - 1];
+    assert.equal(ev.type, 'em_branco');
+    assert.notEqual(ev.actorId, ev.targetPlayerId);
+    assert.ok(ev.questionText && ev.questionText.length > 0);
+    assert.notEqual(ev.actorId, victim.id);
+    assert.notEqual(ev.targetPlayerId, victim.id);
+    assert.ok(tv.activeChallengeTimer);
+  });
+});

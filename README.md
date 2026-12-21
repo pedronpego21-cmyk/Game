@@ -43,3 +43,14 @@ npm test
 ## Modo Sala Única
 
 Escolha no lobby (celular do anfitrião ou TV): **Sala Única**. Sem quests, itens ou cômodos — todos ficam no mesmo escritório. Só há assassinos e funcionários (sem detetive e médico). O assassino pode eliminar qualquer um, a qualquer momento do expediente; o corpo é encontrado na hora e começam o Plantão, a Reunião e a Votação. As cartas são apenas **Questionar** e **Silêncio, estagiário** (1 nova por rodada, até 2 na mão) e podem ser usadas no expediente e na reunião. O modo **Clássico** continua igual.
+
+## Modo Mistério (estilo "Morto Não Fala")
+
+Escolha no lobby: **Mistério**. Usa a base da Sala Única (todos no mesmo escritório, sem quests, só assassinos e funcionários, assassino elimina quando quiser) e acrescenta:
+
+- **Segredo pessoal**: cada jogador recebe um segredo diferente, visível só no próprio celular. Todo mundo tem algo a esconder, então inocentes também mentem.
+- **Pista privada com 3 suspeitos**: depois do crime, cada vivo recebe uma lista. Para os inocentes, o assassino está na lista; o assassino recebe uma lista falsa. Compare as listas em voz alta, mas lembre que o assassino pode blefar.
+- **Narrador**: a TV abre o Plantão com falas de mistério sobre a cena do crime.
+- **Interrogatório sorteado**: a Reunião começa com a TV sorteando uma dupla e uma pergunta, com 40 s para responder diante de todos.
+- Cartas **Questionar** e **Silêncio, estagiário** continuam valendo. Debate, votação e vitória seguem as regras de sempre.
+
