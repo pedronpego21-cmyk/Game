@@ -33,6 +33,7 @@ import {
   CARD_POOL,
   CORPORATE_EUPHEMISMS,
   DEFAULT_RULES,
+  SINGLE_ROOM_CARD_POOL,
   getRoleDistribution,
   ITEMS,
   ROOM_LIST,
@@ -376,6 +377,8 @@ export class GameRoom {
     if (this.phase !== 'lobby') return { ok: false, error: 'Só é possível alterar regras no lobby.' };
 
     this.rules = {
+      mode:
+        partial.mode === 'sala_unica' || partial.mode === 'classico' ? partial.mode : this.rules.mode,
       revealRoleOnVote:
         typeof partial.revealRoleOnVote === 'boolean'
           ? partial.revealRoleOnVote
@@ -409,6 +412,11 @@ export class GameRoom {
     this.matchId = randomId('match');
     this.matchStartedAt = Date.now();
     const dist = getRoleDistribution(this.players.length);
+    if (this.isSingleRoom()) {
+      // Sala Única: só assassinos e funcionários (as cartas fazem o papel de investigação)
+      dist.detective = 0;
+      dist.doctor = 0;
+    }
     const shuffledPlayers = shuffle(this.players);
     const roleDeck: Role[] = [];
     for (let i = 0; i < dist.assassins; i++) roleDeck.push('assassin');
@@ -421,13 +429,13 @@ export class GameRoom {
       const role = shuffledRoles[idx];
       p.role = role;
       p.alive = true;
-      p.inventory = role === 'assassin' ? ['grampeador_turbinado'] : [];
+      p.inventory = role === 'assassin' && !this.isSingleRoom() ? ['grampeador_turbinado'] : [];
       p.cards = [this.drawRandomCard()];
-      p.quests = this.generateInitialQuests(role === 'assassin');
+      p.quests = this.isSingleRoom() ? [] : this.generateInitialQuests(role === 'assassin');
     });
 
     const nonAssassinCount = this.players.filter((p) => p.role !== 'assassin').length;
-    this.questGoal = nonAssassinCount * 3;
+    this.questGoal = this.isSingleRoom() ? 0 : nonAssassinCount * 3;
     this.questProgress = 0;
     this.round = 0;
 
@@ -530,8 +538,13 @@ export class GameRoom {
     }
   }
 
+  private isSingleRoom(): boolean {
+    return this.rules.mode === 'sala_unica';
+  }
+
   private drawRandomCard(): CardInstance {
-    const type = CARD_POOL[Math.floor(Math.random() * CARD_POOL.length)];
+    const pool = this.isSingleRoom() ? SINGLE_ROOM_CARD_POOL : CARD_POOL;
+    const type = pool[Math.floor(Math.random() * pool.length)];
     return { id: randomId('card'), type };
   }
 
@@ -587,7 +600,7 @@ export class GameRoom {
     }
 
     for (const p of this.players) {
-      p.currentRoomId = null;
+      p.currentRoomId = this.isSingleRoom() ? 'reuniao' : null;
       p.currentAction = null;
       p.readyForPhase = false;
       p.wantsEndMeeting = false;
@@ -596,7 +609,7 @@ export class GameRoom {
     }
 
     // Deal 1 card every 2 rounds after round 1 (rounds 3, 5, 7...), max 2 in hand
-    if (this.round > 1 && this.round % 2 === 1) {
+    if (this.round > 1 && (this.isSingleRoom() || this.round % 2 === 1)) {
       for (const p of this.alivePlayers()) {
         if (p.cards.length < 2) {
           p.cards.push(this.drawRandomCard());
@@ -610,6 +623,11 @@ export class GameRoom {
   }
 
   private startAtaque(): void {
+    if (this.isSingleRoom()) {
+      // Sala Única: não existe fase de ataque separada — o tempo acabou sem ninguém ser eliminado
+      this.resolveAtaqueAndStartPlantao();
+      return;
+    }
     this.phase = 'ataque';
     for (const p of this.players) {
       p.readyForPhase = false;
@@ -641,7 +659,7 @@ export class GameRoom {
           this.killLog.push({ attackerId: attacker.id, victimId: target.id, round: this.round });
 
           // Witness clues if blackout wasn't used
-          if (!this.blackoutThisRound) {
+          if (!this.blackoutThisRound && !this.isSingleRoom()) {
             const witnesses = this.alivePlayers().filter(
               (p) =>
                 p.id !== attacker.id &&
@@ -734,7 +752,9 @@ export class GameRoom {
       return;
     }
 
-    this.scheduleTransition(7, () => this.startAlibi());
+    this.scheduleTransition(7, () =>
+      this.isSingleRoom() ? this.finalizeAlibiAndStartReuniao() : this.startAlibi()
+    );
     this.emit();
   }
 
@@ -746,7 +766,9 @@ export class GameRoom {
   }
 
   private finalizeAlibiAndStartReuniao(): void {
-    this.alibis = this.alivePlayers().map((p) => {
+    this.alibis = this.isSingleRoom()
+      ? []
+      : this.alivePlayers().map((p) => {
       if (p.alibiSubmitted) {
         return {
           playerId: p.id,
@@ -1043,10 +1065,13 @@ export class GameRoom {
     if (!room) return { ok: false, error: 'Cômodo inválido.' };
     if (kind !== 'suspeita' && kind !== 'segura') return { ok: false, error: 'Tipo de sussurro inválido.' };
 
+    const place = this.isSingleRoom() ? 'no escritório' : `em ${room.name}`;
     const text =
       kind === 'suspeita'
-        ? `Um fantasma sussurra: “Algo estranho acontece em ${room.name}…”`
-        : `Um fantasma sussurra: “${room.name} parece segura. Por enquanto.”`;
+        ? `Um fantasma sussurra: “Algo estranho acontece ${place}…”`
+        : this.isSingleRoom()
+          ? 'Um fantasma sussurra: “Por enquanto, o escritório parece seguro.”'
+          : `Um fantasma sussurra: “${room.name} parece segura. Por enquanto.”`;
     this.pushWhisper(targetId, text);
     this.ghostPowerRound[ghostId] = this.round;
     this.emit();
@@ -1055,6 +1080,7 @@ export class GameRoom {
 
   /** Assombra um cômodo: quem está lá sente um arrepio e a TV avisa a firma. */
   public ghostHaunt(ghostId: string, roomId: RoomId): { ok: boolean; error?: string } {
+    if (this.isSingleRoom()) return { ok: false, error: 'Não há outros cômodos para assombrar.' };
     const check = this.ghostCanAct(ghostId);
     if (!check.ok) return check;
     if (this.phase === 'reuniao') {
@@ -1299,7 +1325,34 @@ export class GameRoom {
     this.emit();
   }
 
+  /** Sala Única: o assassino elimina quem quiser, a qualquer momento do expediente. */
+  private performAttackSingleRoom(
+    assassinId: string,
+    targetId: string
+  ): { ok: boolean; error?: string } {
+    if (this.phase !== 'expediente') {
+      return { ok: false, error: 'Você só pode eliminar alguém durante o expediente.' };
+    }
+    const assassin = this.getPlayer(assassinId);
+    if (!assassin || !assassin.alive || assassin.role !== 'assassin') {
+      return { ok: false, error: 'Apenas um Assassino vivo pode eliminar.' };
+    }
+    if (this.attackUsedThisRound) {
+      return { ok: false, error: 'Já houve uma eliminação nesta rodada.' };
+    }
+    const target = this.getPlayer(targetId);
+    if (!target || !target.alive || target.role === 'assassin') {
+      return { ok: false, error: 'Alvo inválido.' };
+    }
+    this.attackUsedThisRound = true;
+    this.pendingAttack = { attackerId: assassin.id, targetId: target.id, roomId: 'reuniao' };
+    // Resolve na hora: o corpo é encontrado e a fase de investigação começa
+    this.resolveAtaqueAndStartPlantao();
+    return { ok: true };
+  }
+
   public performAttack(assassinId: string, targetId: string): { ok: boolean; error?: string } {
+    if (this.isSingleRoom()) return this.performAttackSingleRoom(assassinId, targetId);
     if (this.phase !== 'ataque') {
       return { ok: false, error: 'Ataques só acontecem na fase de Ataque.' };
     }
@@ -1396,8 +1449,15 @@ export class GameRoom {
       questionText?: string;
     }
   ): { ok: boolean; error?: string } {
-    if (this.phase !== 'reuniao') {
-      return { ok: false, error: 'Cartas só podem ser usadas na Reunião.' };
+    const cardPhaseOk =
+      this.phase === 'reuniao' || (this.isSingleRoom() && this.phase === 'expediente');
+    if (!cardPhaseOk) {
+      return {
+        ok: false,
+        error: this.isSingleRoom()
+          ? 'Cartas só podem ser usadas no expediente ou na Reunião.'
+          : 'Cartas só podem ser usadas na Reunião.',
+      };
     }
     const actor = this.getPlayer(playerId);
     if (!actor || !actor.alive) {
@@ -1607,6 +1667,28 @@ export class GameRoom {
   // ==================== BOTS (SOLO TESTING SUPPORT) ====================
 
   private runBotsForExpediente(): void {
+    if (this.isSingleRoom()) {
+      for (const bot of this.players.filter((p) => p.isBot && p.alive)) {
+        bot.currentAction = 'No escritório';
+        bot.readyForPhase = true;
+      }
+      // Assassino-bot ataca em um momento aleatório do expediente (com chance de esperar)
+      const round = this.round;
+      for (const bot of this.aliveAssassins().filter((p) => p.isBot)) {
+        if (Math.random() < 0.7) {
+          const delay = 8000 + Math.random() * Math.max(1000, this.rules.expedienteSeconds * 1000 * 0.7);
+          const t = setTimeout(() => {
+            if (this.phase !== 'expediente' || this.round !== round || this.attackUsedThisRound) return;
+            const targets = this.aliveNonAssassins();
+            if (bot.alive && targets.length > 0) {
+              this.performAttackSingleRoom(bot.id, targets[Math.floor(Math.random() * targets.length)].id);
+            }
+          }, delay);
+          t.unref?.();
+        }
+      }
+      return;
+    }
     const bots = this.players.filter((p) => p.isBot);
     for (const bot of bots) {
       const accessibleRooms = ROOM_LIST.filter(

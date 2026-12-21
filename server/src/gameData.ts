@@ -27,6 +27,7 @@ export const AVATAR_IDS: AvatarId[] = [
 ];
 
 export const DEFAULT_RULES: GameRules = {
+  mode: 'classico',
   revealRoleOnVote: true,
   playIntroTrailer: true,
   expedienteSeconds: 90,
@@ -226,6 +227,8 @@ export const CARDS: Record<CardType, CardDefinition> = {
     description: 'O alvo não pode falar por 30 s.',
   },
 };
+
+export const SINGLE_ROOM_CARD_POOL: CardType[] = ['questionar', 'silencio_estagiario'];
 
 export const CARD_POOL: CardType[] = [
   'em_branco',

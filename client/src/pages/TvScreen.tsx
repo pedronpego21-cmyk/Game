@@ -396,7 +396,7 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       </div>
 
       {/* Company Quest Bar during match */}
-      {tvState.phase !== 'lobby' && tvState.phase !== 'fim' && (
+      {tvState.phase !== 'lobby' && tvState.phase !== 'fim' && tvState.rules.mode !== 'sala_unica' && (
         <div className="cartoon-box" style={{ padding: '16px 22px' }}>
           <div className="row-gap" style={{ justifyContent: 'space-between', marginBottom: 10, fontSize: 22 }}>
             <strong>📊 Barra de Quests da Firma (Progresso Coletivo)</strong>
@@ -472,6 +472,23 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
 
             <div className="cartoon-box col-gap" style={{ padding: 20 }}>
               <h3 style={{ fontSize: 24 }}>⚙️ Configurar Tempos e Regras Iniciais</h3>
+              <div className="row-wrap" style={{ gap: 14, alignItems: 'center' }}>
+                <strong style={{ fontSize: 20 }}>Modo de jogo:</strong>
+                <button
+                  type="button"
+                  className={tvState.rules.mode === 'classico' ? 'btn-primary' : 'btn-secondary'}
+                  onClick={() => emitAck('tv:updateRules', { mode: 'classico' })}
+                >
+                  🏢 Clássico (cômodos e quests)
+                </button>
+                <button
+                  type="button"
+                  className={tvState.rules.mode === 'sala_unica' ? 'btn-primary' : 'btn-secondary'}
+                  onClick={() => emitAck('tv:updateRules', { mode: 'sala_unica' })}
+                >
+                  🔪 Sala Única (sem quests)
+                </button>
+              </div>
               <div className="row-wrap" style={{ gap: 20 }}>
                 <label className="row-gap">
                   <input
@@ -514,7 +531,37 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
       )}
 
       {/* PHASE: EXPEDIENTE */}
-      {tvState.phase === 'expediente' && (
+      {tvState.phase === 'expediente' && tvState.rules.mode === 'sala_unica' && (
+        <div className="tv-map-grid">
+          <div className="cartoon-box dark col-gap" style={{ textAlign: 'center', padding: 24 }}>
+            <img
+              src="/scenes/meeting-table.png"
+              alt="Escritório"
+              style={{ width: '100%', maxHeight: 'calc(55vh / var(--tvz, 1))', objectFit: 'cover', borderRadius: 12 }}
+            />
+            <h2 style={{ fontSize: 40 }}>🏢 Todos no Escritório</h2>
+            <p style={{ fontSize: 24, color: '#cbd5e1', fontWeight: 700, margin: 0 }}>
+              Conversem, desconfiem… e usem suas cartas. O assassino pode atacar a qualquer momento!
+            </p>
+          </div>
+          <Clipboard title="Fichas dos Agentes" subtitle="Todos na mesma sala" stamp="EM CAMPO">
+            <div className="player-grid-tv">
+              {tvState.players.map((p) => (
+                <CrimeDossierCard
+                  key={p.id}
+                  player={p}
+                  compact
+                  tvScale
+                  reports={tvState.reports}
+                  statusSubtext={!p.alive ? '👻 Fantasma' : p.readyForPhase ? '✓ Pronto' : '👀 Observando'}
+                />
+              ))}
+            </div>
+          </Clipboard>
+        </div>
+      )}
+
+      {tvState.phase === 'expediente' && tvState.rules.mode !== 'sala_unica' && (
         <div className="tv-map-grid">
           <OfficeMapSvg blackoutActive={tvState.blackoutActive} maxHeight="calc(70vh / var(--tvz, 1))" />
           <div className="col-gap">
@@ -637,6 +684,22 @@ export const TvScreen: React.FC<TvScreenProps> = ({ initialRoomCode, onNavigate 
               ))}
           </div>
         </Clipboard>
+      )}
+
+      {tvState.phase === 'expediente' && tvState.rules.mode === 'sala_unica' && tvState.activeChallengeTimer && challengeLeft > 0 && (
+        <div
+          className="cartoon-box"
+          style={{
+            background: tvState.activeChallengeTimer.kind === 'silencio' ? '#2c0b0e' : '#241c13',
+            borderColor: tvState.activeChallengeTimer.kind === 'silencio' ? '#ef4444' : '#e6d5b8',
+            textAlign: 'center',
+          }}
+        >
+          <h2 style={{ fontSize: 34 }}>
+            {tvState.activeChallengeTimer.kind === 'silencio' ? '🔇' : '🎤'}{' '}
+            {tvState.activeChallengeTimer.targetName}: {tvState.activeChallengeTimer.label} — {challengeLeft}s
+          </h2>
+        </div>
       )}
 
       {/* PHASE: REUNIÃO */}

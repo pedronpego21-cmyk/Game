@@ -39,3 +39,7 @@ npm test
 - **Prêmios da Noite**: estatísticas e prêmios no fim da partida (TV e celular), com compartilhamento por WhatsApp e convite pelo lobby.
 - **Animação de demissão**: ficha rasgada, carimbo "DEMITIDO" e crachá que revela o papel.
 - **Trilha ambiente** sintetizada com tensão crescente, volumes separados de música e efeitos, modo daltônico e fonte legível (botão ⚙️).
+
+## Modo Sala Única
+
+Escolha no lobby (celular do anfitrião ou TV): **Sala Única**. Sem quests, itens ou cômodos — todos ficam no mesmo escritório. Só há assassinos e funcionários (sem detetive e médico). O assassino pode eliminar qualquer um, a qualquer momento do expediente; o corpo é encontrado na hora e começam o Plantão, a Reunião e a Votação. As cartas são apenas **Questionar** e **Silêncio, estagiário** (1 nova por rodada, até 2 na mão) e podem ser usadas no expediente e na reunião. O modo **Clássico** continua igual.

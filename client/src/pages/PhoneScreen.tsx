@@ -526,6 +526,7 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
               <div style={{ fontWeight: 800, color: '#a5b4fc' }}>✓ Poder usado nesta rodada. Volta na próxima!</div>
             ) : (
               <div className="col-gap">
+                {playerState.rules.mode !== 'sala_unica' && (
                 <label>
                   <strong style={{ fontSize: 13 }}>Cômodo</strong>
                   <select
@@ -541,7 +542,8 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
                     ))}
                   </select>
                 </label>
-                {playerState.phase !== 'reuniao' && (
+                )}
+                {playerState.phase !== 'reuniao' && playerState.rules.mode !== 'sala_unica' && (
                   <button
                     type="button"
                     className="btn-secondary"
@@ -655,6 +657,33 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
             <div className="cartoon-box col-gap">
               <h3>⚙️ Regras do Anfitrião</h3>
 
+              <div className="col-gap">
+                <strong style={{ fontWeight: 800 }}>Modo de jogo</strong>
+                <div className="row-gap" style={{ gap: 8 }}>
+                  <button
+                    type="button"
+                    className={playerState.rules.mode === 'classico' ? 'btn-primary' : 'btn-secondary'}
+                    style={{ flex: 1 }}
+                    onClick={() => runAction('host:rules', { mode: 'classico' })}
+                  >
+                    🏢 Clássico
+                  </button>
+                  <button
+                    type="button"
+                    className={playerState.rules.mode === 'sala_unica' ? 'btn-primary' : 'btn-secondary'}
+                    style={{ flex: 1 }}
+                    onClick={() => runAction('host:rules', { mode: 'sala_unica' })}
+                  >
+                    🔪 Sala Única
+                  </button>
+                </div>
+                <small style={{ color: '#b8a68a', fontWeight: 700 }}>
+                  {playerState.rules.mode === 'sala_unica'
+                    ? 'Sem quests: todos no mesmo escritório. O assassino elimina quando quiser. Cartas Questionar e Silenciar.'
+                    : 'Cômodos, itens, quests, detetive e médico.'}
+                </small>
+              </div>
+
               <label className="row-gap" style={{ justifyContent: 'space-between' }}>
                 <span style={{ fontWeight: 700 }}>Revelar papel ao demitir</span>
                 <input
@@ -762,7 +791,108 @@ export const PhoneScreen: React.FC<PhoneScreenProps> = ({ initialRoomCode }) => 
       )}
 
       {/* ==================== EXPEDIENTE ==================== */}
-      {playerState.phase === 'expediente' && (
+      {playerState.phase === 'expediente' && playerState.rules.mode === 'sala_unica' && (
+        <div className="col-gap">
+          <div className="cartoon-box col-gap" style={{ textAlign: 'center' }}>
+            <h2>🏢 Todos no Escritório</h2>
+            <p style={{ margin: 0, fontWeight: 700, color: '#b8a68a' }}>
+              {isGhost
+                ? 'Você é um fantasma. Observe e sussurre dicas aos vivos.'
+                : isAssassin
+                  ? 'Elimine quem quiser, quando quiser. Mas cuidado: o corpo será encontrado na hora.'
+                  : 'Observe, converse e descubra quem é o assassino. Ele pode atacar a qualquer momento!'}
+            </p>
+          </div>
+
+          {isAssassin && !isGhost && (
+            <div className="cartoon-box col-gap" style={{ borderColor: '#ef4444' }}>
+              <h3 style={{ color: '#ef4444' }}>🔪 Escolha sua vítima</h3>
+              {playerState.attackUsedThisRound ? (
+                <p style={{ fontWeight: 700, margin: 0 }}>✓ Eliminação já realizada nesta rodada.</p>
+              ) : (
+                aliveOthers
+                  .filter((p) => !playerState.fellowAssassins.some((f) => f.id === p.id))
+                  .map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className="btn-danger"
+                      style={{ justifyContent: 'flex-start', padding: '10px 14px', gap: 12 }}
+                      onClick={() => {
+                        if (window.confirm(`Eliminar ${p.name} agora?`)) {
+                          runAction('assassin:attack', { targetId: p.id });
+                        }
+                      }}
+                    >
+                      <AvatarBadge avatar={p.avatar} size={50} />
+                      <span style={{ fontSize: 16 }}>🔪 Eliminar {p.name}</span>
+                    </button>
+                  ))
+              )}
+            </div>
+          )}
+
+          {!isGhost && (
+            <div className="cartoon-box col-gap">
+              <h3>🃏 Suas Cartas ({playerState.cards.length}/2)</h3>
+              {playerState.cards.length === 0 ? (
+                <p style={{ color: '#a6957a', fontWeight: 700, margin: 0 }}>Sem cartas no momento (ganha 1 por rodada).</p>
+              ) : (
+                playerState.cards.map((c) => {
+                  const def = CARDS_CLIENT[c.type];
+                  return (
+                    <div key={c.id} className="cartoon-box" style={{ background: '#191311', borderColor: '#73634b', padding: 12 }}>
+                      <div className="row-gap" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div className="row-gap" style={{ alignItems: 'center' }}>
+                          <CardArtwork type={c.type} width={92} />
+                          <div>
+                            <strong style={{ fontSize: 16.5 }}>{def.name}</strong>
+                            <div style={{ fontSize: 13, color: '#b8a68a', fontWeight: 700, marginTop: 4 }}>{def.description}</div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn-primary"
+                          onClick={() => {
+                            setPlayingCard(c);
+                            setCardTargetPlayer(aliveOthers[0]?.id ?? '');
+                          }}
+                        >
+                          Usar
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          <div className="cartoon-box col-gap">
+            <h3>👥 Na sala ({playerState.players.filter((p) => p.alive).length} vivos)</h3>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'center' }}>
+              {playerState.players
+                .filter((p) => p.alive)
+                .map((p) => (
+                  <div key={p.id} style={{ textAlign: 'center', width: 84 }}>
+                    <AvatarBadge avatar={p.avatar} fillWidth />
+                    <div style={{ fontSize: 13, fontWeight: 700, marginTop: 4, wordBreak: 'break-word' }}>
+                      {p.id === playerState.selfId ? 'Você' : p.name}
+                    </div>
+                  </div>
+                ))}
+            </div>
+          </div>
+
+          {!isGhost && (
+            <button type="button" className="btn-secondary" disabled={playerState.self.readyForPhase} onClick={() => runAction('player:readyExpediente')}>
+              {playerState.self.readyForPhase ? '✓ Aguardando os outros…' : '✓ Terminei, pode encerrar a rodada'}
+            </button>
+          )}
+        </div>
+      )}
+
+      {playerState.phase === 'expediente' && playerState.rules.mode !== 'sala_unica' && (
         <div className="col-gap">
           <div className="tab-bar">
             <button

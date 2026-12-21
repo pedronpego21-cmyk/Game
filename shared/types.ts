@@ -98,7 +98,11 @@ export interface QuestTask {
   isFake?: boolean;
 }
 
+export type GameMode = 'classico' | 'sala_unica';
+
 export interface GameRules {
+  /** classico: cômodos, itens e quests • sala_unica: um só local, sem quests, assassino ataca quando quiser */
+  mode: GameMode;
   revealRoleOnVote: boolean;
   playIntroTrailer: boolean;
   expedienteSeconds: number;

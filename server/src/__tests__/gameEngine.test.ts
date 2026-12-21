@@ -344,3 +344,56 @@ describe('Equilíbrio, fantasmas e estatísticas', () => {
     assert.ok(awards.some((a) => a.id === 'funcionario' && a.detail.includes('3')));
   });
 });
+
+describe('Modo Sala Única', () => {
+  function startSingle(count = 6) {
+    const room = createTestRoom();
+    const ps = addPlayers(room, count);
+    assert.equal(room.updateRules(ps[0].id, { mode: 'sala_unica' }).ok, true);
+    assert.equal(room.startGame(ps[0].id).ok, true);
+    room.skipTrailer(ps[0].id);
+    room.startRoundExpediente();
+    return { room, ps };
+  }
+
+  it('não tem quests, itens nem detetive/médico, e só dá cartas Questionar/Silêncio', () => {
+    const { room } = startSingle(8);
+    for (const p of room.players) {
+      assert.ok(p.role === 'assassin' || p.role === 'employee');
+      assert.equal(p.quests.length, 0);
+      for (const c of p.cards) assert.ok(['questionar', 'silencio_estagiario'].includes(c.type));
+    }
+    assert.equal(room.getTvState().questGoal, 0);
+  });
+
+  it('assassino elimina quando quiser, sem cômodo, e inicia o plantão', () => {
+    const { room } = startSingle(6);
+    const assassin = room.players.find((p) => p.role === 'assassin')!;
+    const victim = room.players.find((p) => p.role !== 'assassin')!;
+    assert.equal(room.performAttack(victim.id, assassin.id).ok, false);
+    assert.equal(room.performAttack(assassin.id, assassin.id).ok, false);
+    assert.equal(room.performAttack(assassin.id, victim.id).ok, true);
+    assert.equal(room.getTvState().phase, 'plantao');
+    assert.equal(room.getTvState().plantao?.victimId, victim.id);
+    assert.equal(victim.alive, false);
+  });
+
+  it('cartas funcionam no expediente', () => {
+    const { room } = startSingle(6);
+    const [a, b] = room.players;
+    const card = a.cards[0];
+    assert.equal(room.playCard(a.id, card.id, { targetPlayerId: b.id }).ok, true);
+    assert.equal(room.getTvState().cardEvents.length, 1);
+  });
+
+  it('modo clássico continua exigindo fase de ataque', () => {
+    const room = createTestRoom();
+    const ps = addPlayers(room, 6);
+    room.startGame(ps[0].id);
+    room.skipTrailer(ps[0].id);
+    room.startRoundExpediente();
+    const assassin = room.players.find((p) => p.role === 'assassin')!;
+    const other = room.players.find((p) => p.role !== 'assassin')!;
+    assert.equal(room.performAttack(assassin.id, other.id).ok, false);
+  });
+});
